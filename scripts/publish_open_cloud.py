@@ -11,13 +11,15 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any
 
-USER_AGENT = "SolarisSurge-OpenCloud-Publisher/1.1"
+USER_AGENT = "SolarisSurge-OpenCloud-Publisher/1.2"
 
 
 def gh_annotation(kind: str, title: str, msg: str) -> None:
@@ -84,6 +86,57 @@ def http_binary_post(
         return err.code, parsed
 
 
+def http_assets_multipart_patch(
+    place_id: str,
+    api_key: str,
+    payload: bytes,
+    filename: str,
+    content_type: str,
+    published: bool = True,
+) -> tuple[int, Any]:
+    boundary = "----SolarisBoundary" + uuid.uuid4().hex
+    request_json = json.dumps(
+        {
+            "assetId": int(place_id),
+            "assetType": "Place",
+            "published": published,
+        }
+    ).encode("utf-8")
+
+    parts = [
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="request"\r\n'
+        f"Content-Type: application/json\r\n\r\n".encode("utf-8"),
+        request_json,
+        f"\r\n--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="fileContent"; filename="{filename}"\r\n'
+        f"Content-Type: {content_type}\r\n\r\n".encode("utf-8"),
+        payload,
+        f"\r\n--{boundary}--\r\n".encode("utf-8"),
+    ]
+    body = b"".join(parts)
+
+    headers = {
+        "x-api-key": api_key,
+        "Content-Type": f"multipart/form-data; boundary={boundary}",
+        "Accept": "application/json",
+        "User-Agent": USER_AGENT,
+    }
+    url = f"https://apis.roblox.com/assets/v1/assets/{place_id}"
+    req = urllib.request.Request(url, data=body, headers=headers, method="PATCH")
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return resp.status, (json.loads(raw) if raw.strip() else {})
+    except urllib.error.HTTPError as err:
+        raw = err.read().decode("utf-8", errors="replace")
+        try:
+            parsed = json.loads(raw) if raw.strip() else {"raw": raw}
+        except json.JSONDecodeError:
+            parsed = {"raw": raw[:500]}
+        return err.code, parsed
+
+
 def resolve_root_place_for_universe(universe_id: str, api_key: str) -> str | None:
     status, data = http_json(
         "GET",
@@ -128,7 +181,6 @@ def resolve_universe_for_place(place_id: str) -> str | None:
 def discover_from_user_sources(user_id: int, api_key: str) -> tuple[str | None, str | None, str]:
     diagnostics: list[str] = []
 
-    # Source A: games.roblox.com/v2/users/{user_id}/games
     for access_filter in ("2", "1", "4"):
         url = (
             f"https://games.roblox.com/v2/users/{user_id}/games"
@@ -153,7 +205,6 @@ def discover_from_user_sources(user_id: int, api_key: str) -> tuple[str | None, 
                 if p_id.isdigit():
                     return u_id, p_id, "games_v2"
 
-    # Source B: Profile playergames-json endpoint
     status, data = http_json(
         "GET",
         f"https://www.roblox.com/users/profile/playergames-json?userId={user_id}",
@@ -168,7 +219,6 @@ def discover_from_user_sources(user_id: int, api_key: str) -> tuple[str | None, 
         if u_id.isdigit() and p_id.isdigit():
             return u_id, p_id, "profile_playergames"
 
-    # Source C: Inventory v2 AssetType 9 (Place)
     status, data = http_json(
         "GET",
         f"https://inventory.roblox.com/v2/users/{user_id}/inventory/9?limit=50&sortOrder=Desc",
@@ -183,7 +233,6 @@ def discover_from_user_sources(user_id: int, api_key: str) -> tuple[str | None, 
                 if u_id.isdigit():
                     return u_id, p_id, "inventory_v2_place"
 
-    # Source D: Cloud v2 Inventory Items (if scope enabled)
     status, data = http_json(
         "GET",
         f"https://apis.roblox.com/cloud/v2/users/{user_id}/inventory-items?maxPageSize=50&filter=inventoryItemAssetTypes=PLACE",
@@ -226,7 +275,6 @@ def discover_universe_and_place(api_key: str) -> tuple[str, str, dict[str, Any]]
     expired = info.get("expired", False)
     auth_user_id = info.get("authorizedUserId")
     scopes = info.get("scopes") or []
-    info_keys = sorted(list(info.keys()))
 
     scope_summary = [
         {
@@ -241,11 +289,19 @@ def discover_universe_and_place(api_key: str) -> tuple[str, str, dict[str, Any]]
     gh_annotation(
         "notice",
         "KeyIntrospect",
-        f"enabled={enabled}, expired={expired}, userId={auth_user_id}, keys={info_keys}, scopes={json.dumps(scope_summary)}",
+        f"enabled={enabled}, expired={expired}, userId={auth_user_id}, scopes={json.dumps(scope_summary)}",
     )
 
     if not enabled or expired:
         raise RuntimeError("ROBLOX_API_KEY is disabled or expired on Creator Hub.")
+
+    if len(scope_summary) == 0:
+        gh_annotation(
+            "warning",
+            "EmptyKeyScopes",
+            "ROBLOX_API_KEY currently has scopes=[] (no Access Permissions saved on the key yet). "
+            "Edit the key on create.roblox.com/dashboard/credentials -> Add 'universe-places' -> 'Write' -> Save!",
+        )
 
     scoped_universes: list[str] = []
     scoped_groups: list[str] = []
@@ -307,6 +363,7 @@ def publish_place_file(
     is_xml = place_file.suffix.lower() == ".rbxlx"
     content_type = "application/xml" if is_xml else "application/octet-stream"
 
+    # Strategy 1: Universes Place Publishing API (requires `universe-places:write`)
     for version_type in ("Published", "Saved"):
         url = (
             f"https://apis.roblox.com/universes/v1/{universe_id}/places/{place_id}/versions"
@@ -324,12 +381,56 @@ def publish_place_file(
         gh_annotation(
             "warning",
             "PublishAttempt",
-            f"versionType={version_type} HTTP {status}: {json.dumps(resp)}",
+            f"universes/v1 versionType={version_type} HTTP {status}: {json.dumps(resp)}",
         )
         if status not in (400, 403):
             break
 
-    err_msg = f"Failed to publish {place_file.name} to Universe {universe_id} / Place {place_id}."
+    # Strategy 2: Assets v1 Place Update API (works when key has `universe:publish`)
+    status, op_resp = http_assets_multipart_patch(
+        place_id=place_id,
+        api_key=api_key,
+        payload=payload,
+        filename=place_file.name,
+        content_type=content_type,
+        published=True,
+    )
+    if status in (200, 202) and isinstance(op_resp, dict):
+        op_path = str(op_resp.get("path", ""))
+        if op_path:
+            for _ in range(15):
+                time.sleep(2)
+                poll_st, poll_data = http_json(
+                    "GET",
+                    f"https://apis.roblox.com/assets/v1/{op_path}",
+                    headers={"x-api-key": api_key},
+                )
+                if poll_st == 200 and isinstance(poll_data, dict) and poll_data.get("done"):
+                    ver = int((poll_data.get("response") or {}).get("revisionId") or 1)
+                    gh_annotation(
+                        "notice",
+                        "RobloxPublished",
+                        f"LIVE via Assets API! https://www.roblox.com/games/{place_id} (v{ver})",
+                    )
+                    return ver, "Published"
+        else:
+            gh_annotation(
+                "notice",
+                "RobloxPublished",
+                f"LIVE via Assets API! https://www.roblox.com/games/{place_id}",
+            )
+            return 1, "Published"
+    else:
+        gh_annotation(
+            "warning",
+            "AssetsPublishAttempt",
+            f"assets/v1 HTTP {status}: {json.dumps(op_resp)}",
+        )
+
+    err_msg = (
+        f"Failed to publish {place_file.name} to Universe {universe_id} / Place {place_id} "
+        "because ROBLOX_API_KEY lacks 'universe-places:write' (or 'universe:publish')."
+    )
     gh_annotation("error", "PublishFailed", err_msg)
     raise RuntimeError(err_msg)
 
@@ -340,7 +441,7 @@ def main() -> None:
         gh_annotation(
             "error",
             "MissingSecret",
-            "ROBLOX_API_KEY is empty in workflow env (check Actions Repository Secrets vs Environment Secrets).",
+            "ROBLOX_API_KEY is empty in workflow env (check Actions Repository Secrets).",
         )
         sys.exit(1)
 
