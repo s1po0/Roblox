@@ -1,112 +1,76 @@
 --!strict
--- Centralized typed network channels + per-player sliding-window rate limiter.
--- Presentation bursts travel over UnreliableRemoteEvent (VFXEvent) so gameplay traffic never stalls.
+--[[
+	Remotes.luau
+	Shared RemoteEvent / RemoteFunction registry for Velvet Midnight Visual Novel.
+]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Remotes = {}
+local FOLDER_NAME = "VelvetMidnightRemotes"
 
-local FOLDER_NAME = "SolarisRemotes"
-
-export type RemoteNames = {
-	VFXEvent: UnreliableRemoteEvent,
-	RoundStateEvent: RemoteEvent,
-	PlayerDataEvent: RemoteEvent,
-	ShopActionFunction: RemoteFunction,
-	VoteMapEvent: RemoteEvent,
-	JoinRoundEvent: RemoteEvent,
-	AbilityTriggerEvent: RemoteEvent,
-	ToastNotifyEvent: RemoteEvent,
-	BotChatBubbleEvent: RemoteEvent,
-	LanguageEvent: RemoteEvent,
-	HoneypotAdminEvent: RemoteEvent, -- Security trap per roblox-security: never fired by legit client!
+export type RemoteRegistry = {
+	GetProfileFunc: RemoteFunction,
+	SyncStateEvent: RemoteEvent,
+	ClaimGiftFunc: RemoteFunction,
 }
 
-local cached: RemoteNames? = nil
+local cached: RemoteRegistry? = nil
 
-local function getOrCreate<T>(parent: Instance, className: string, name: string): any
+local function ensureRemoteFunction(parent: Instance, name: string): RemoteFunction
 	local existing = parent:FindFirstChild(name)
-	if existing and existing.ClassName == className then
+	if existing and existing:IsA("RemoteFunction") then
 		return existing
 	end
 	if RunService:IsServer() then
-		if existing then
-			existing:Destroy()
-		end
-		local created = Instance.new(className)
-		created.Name = name
-		created.Parent = parent
-		return created
-	else
-		return parent:WaitForChild(name)
+		local rf = Instance.new("RemoteFunction")
+		rf.Name = name
+		rf.Parent = parent
+		return rf
 	end
+	return parent:WaitForChild(name, 15) :: RemoteFunction
 end
 
-function Remotes.get(): RemoteNames
+local function ensureRemoteEvent(parent: Instance, name: string): RemoteEvent
+	local existing = parent:FindFirstChild(name)
+	if existing and existing:IsA("RemoteEvent") then
+		return existing
+	end
+	if RunService:IsServer() then
+		local re = Instance.new("RemoteEvent")
+		re.Name = name
+		re.Parent = parent
+		return re
+	end
+	return parent:WaitForChild(name, 15) :: RemoteEvent
+end
+
+local Remotes = {}
+
+function Remotes.get(): RemoteRegistry
 	if cached then
 		return cached
 	end
-
-	local folder: Instance
-	if RunService:IsServer() then
-		local found = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
-		if not found then
-			found = Instance.new("Folder")
-			found.Name = FOLDER_NAME
-			found.Parent = ReplicatedStorage
+	local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+	if not folder then
+		if RunService:IsServer() then
+			local created = Instance.new("Folder")
+			created.Name = FOLDER_NAME
+			created.Parent = ReplicatedStorage
+			folder = created
+		else
+			folder = ReplicatedStorage:WaitForChild(FOLDER_NAME, 15)
 		end
-		folder = found
-	else
-		folder = ReplicatedStorage:WaitForChild(FOLDER_NAME)
 	end
+	assert(folder ~= nil, "VelvetMidnightRemotes folder missing")
 
-	local bundle: RemoteNames = {
-		VFXEvent = getOrCreate(folder, "UnreliableRemoteEvent", "VFXEvent"),
-		RoundStateEvent = getOrCreate(folder, "RemoteEvent", "RoundStateEvent"),
-		PlayerDataEvent = getOrCreate(folder, "RemoteEvent", "PlayerDataEvent"),
-		ShopActionFunction = getOrCreate(folder, "RemoteFunction", "ShopActionFunction"),
-		VoteMapEvent = getOrCreate(folder, "RemoteEvent", "VoteMapEvent"),
-		JoinRoundEvent = getOrCreate(folder, "RemoteEvent", "JoinRoundEvent"),
-		AbilityTriggerEvent = getOrCreate(folder, "RemoteEvent", "AbilityTriggerEvent"),
-		ToastNotifyEvent = getOrCreate(folder, "RemoteEvent", "ToastNotifyEvent"),
-		BotChatBubbleEvent = getOrCreate(folder, "RemoteEvent", "BotChatBubbleEvent"),
-		LanguageEvent = getOrCreate(folder, "RemoteEvent", "LanguageEvent"),
-		HoneypotAdminEvent = getOrCreate(folder, "RemoteEvent", "HoneypotAdminEvent"),
+	local reg: RemoteRegistry = {
+		GetProfileFunc = ensureRemoteFunction(folder, "GetProfileFunc"),
+		SyncStateEvent = ensureRemoteEvent(folder, "SyncStateEvent"),
+		ClaimGiftFunc = ensureRemoteFunction(folder, "ClaimGiftFunc"),
 	}
-
-	cached = bundle
-	return bundle
-end
-
--- Per-player server rate limiter helper
-local buckets: { [string]: { Count: number, ResetAt: number } } = {}
-
-function Remotes.allowAction(userId: number, actionKey: string, maxCalls: number, windowSec: number): boolean
-	local key = `{userId}:{actionKey}`
-	local now = os.clock()
-	local entry = buckets[key]
-	if not entry or now >= entry.ResetAt then
-		buckets[key] = {
-			Count = 1,
-			ResetAt = now + windowSec,
-		}
-		return true
-	end
-	if entry.Count >= maxCalls then
-		return false
-	end
-	entry.Count += 1
-	return true
-end
-
-function Remotes.clearPlayerBuckets(userId: number)
-	local prefix = `{userId}:`
-	for k in pairs(buckets) do
-		if string.sub(k, 1, #prefix) == prefix then
-			buckets[k] = nil
-		end
-	end
+	cached = reg
+	return reg
 end
 
 return Remotes

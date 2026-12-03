@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """
-Deterministic standalone Roblox XML Place builder (`SolarisSurge.rbxlx`).
+Deterministic standalone Roblox XML Place builder (`VelvetMidnight.rbxlx`).
 Packages the entire `src/` Luau architecture into a valid `<roblox version="4">`
-place file with zero external dependencies, and verifies XML well-formedness.
+place file and verifies XML well-formedness.
 """
 
 from __future__ import annotations
-import os
 import sys
 import uuid
 import xml.etree.ElementTree as ET
@@ -115,7 +114,7 @@ def build_place_xml() -> str:
   <Item class="Workspace" referent="{new_ref()}">
     <Properties>
       <string name="Name">Workspace</string>
-      <float name="FallenPartsDestroyHeight">-350</float>
+      <float name="FallenPartsDestroyHeight">-450</float>
       <float name="Gravity">196.2</float>
       <token name="SignalBehavior">2</token>
     </Properties>
@@ -165,10 +164,11 @@ def build_place_xml() -> str:
   <Item class="StarterPlayer" referent="{new_ref()}">
     <Properties>
       <string name="Name">StarterPlayer</string>
+      <bool name="AutoJumpEnabled">false</bool>
       <bool name="CharacterUseJumpPower">true</bool>
-      <float name="CharacterJumpPower">52</float>
-      <float name="CharacterWalkSpeed">16</float>
-      <float name="CameraMaxZoomDistance">60</float>
+      <float name="CharacterJumpPower">0</float>
+      <float name="CharacterWalkSpeed">0</float>
+      <float name="CameraMaxZoomDistance">40</float>
     </Properties>
     <Item class="StarterPlayerScripts" referent="{new_ref()}">
       <Properties>
@@ -188,13 +188,12 @@ def build_place_xml() -> str:
 
 
 def main() -> None:
-    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else (ROOT / "build" / "SolarisSurge.rbxlx")
+    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else (ROOT / "build" / "VelvetMidnight.rbxlx")
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     xml_str = build_place_xml()
     out_path.write_text(xml_str, encoding="utf-8")
 
-    # Validate XML integrity and count embedded scripts
     tree = ET.parse(out_path)
     root = tree.getroot()
     scripts = (
@@ -202,10 +201,11 @@ def main() -> None:
         + root.findall(".//Item[@class='LocalScript']")
         + root.findall(".//Item[@class='ModuleScript']")
     )
+    expected = len(list((ROOT / "src").rglob("*.luau")))
     size_kb = out_path.stat().st_size / 1024.0
     print(f"[build_rbxlx] Built {out_path} ({size_kb:.1f} KB, {len(scripts)} Luau scripts verified)")
-    if len(scripts) != 20:
-        raise RuntimeError(f"Expected 20 Luau scripts in place file, found {len(scripts)}")
+    if len(scripts) != expected:
+        raise RuntimeError(f"Expected {expected} Luau scripts in place file, found {len(scripts)}")
 
 
 if __name__ == "__main__":

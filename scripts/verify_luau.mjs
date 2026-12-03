@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Compiles every .luau script in src/ using the real Luau VM (@luau-rs/luau)
- * and runs deterministic unit tests against src/shared/PureLogic.luau.
+ * and runs deterministic unit tests on PureVNLogic.luau + StoryCatalog.luau graph integrity.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -62,84 +62,84 @@ async function main() {
     process.exit(1);
   }
 
-  // Execute unit test suite on PureLogic.luau directly inside Luau VM
+  // 1. Unit tests on PureVNLogic.luau
   const pureLogicSource = fs.readFileSync(
-    path.join(rootDir, "src/shared/PureLogic.luau"),
+    path.join(rootDir, "src/shared/PureVNLogic.luau"),
     "utf8"
   );
-  // Strip trailing `return PureLogic` so we can append assertions in the same chunk
-  const testableChunk =
-    pureLogicSource.replace(/return\s+PureLogic\s*$/, "") +
+  const pureTestChunk =
+    pureLogicSource.replace(/return\s+PureVNLogic\s*$/, "") +
     `
--- Unit Tests for PureLogic
-assert(math.abs(PureLogic.lerp(10, 20, 0.5) - 15) < 1e-6, "lerp failed")
-assert(PureLogic.xpRequiredForLevel(1) == 100, "Lv1 XP should be 100")
+assert(PureVNLogic.clampStat(-20) == 0, "clampStat min failed")
+assert(PureVNLogic.clampStat(140) == 100, "clampStat max failed")
 
-local lv1, rem1, need1 = PureLogic.computeLevelFromTotalXP(0)
-local rank1 = PureLogic.getRankForLevel(lv1)
-assert(lv1 == 1 and rem1 == 0 and need1 == 100 and rank1.TitleEN == "Solar Rookie", "0 XP should be Level 1 Solar Rookie")
+local bpmCalm = PureVNLogic.computeHeartBPM(30, 18, 18, false)
+local bpmHot = PureVNLogic.computeHeartBPM(90, 88, 70, true)
+assert(bpmHot > bpmCalm and bpmHot >= 120, "High tension BPM should exceed 120")
 
-local lvHigh = PureLogic.computeLevelFromTotalXP(25000)
-assert(lvHigh >= 12, "25k XP should reach high level")
+local ok1, d1, p1, a1 = PureVNLogic.applyChoice(180, 25, 20, 20, 28, 16)
+assert(ok1 == true and d1 == 155 and p1 == 48 and a1 == 36, "VIP choice deduction & stat gain failed")
 
-local day1 = PureLogic.computeDailyStreakState(0, 100000, 0)
-assert(day1.CanClaim == true and day1.NextStreak == 1, "First claim should be streak 1")
+local okFail = PureVNLogic.applyChoice(10, 25, 20, 20, 28, 16)
+assert(okFail == false, "Insufficient diamonds should return false")
 
-local sameDay = PureLogic.computeDailyStreakState(100000, 105000, 1)
-assert(sameDay.CanClaim == false and sameDay.SecondsRemaining > 0, "Cooldown should block early claim")
+assert(PureVNLogic.resolveEndingTier(78, 60) == "PassionateFlame", "High passion should unlock PassionateFlame")
+assert(PureVNLogic.resolveEndingTier(45, 35) == "MidnightSecret", "Medium passion should unlock MidnightSecret")
+assert(PureVNLogic.resolveEndingTier(15, 20) == "StarlightPromise", "Gentle stats should unlock StarlightPromise")
 
-local nextDay = PureLogic.computeDailyStreakState(100000, 100000 + 80000, 1)
-assert(nextDay.CanClaim == true and nextDay.NextStreak == 2, "Next day should advance streak to 2")
+local can1 = PureVNLogic.canClaimLoveGift(0, 5000)
+local can2 = PureVNLogic.canClaimLoveGift(5000, 5050)
+local can3 = PureVNLogic.canClaimLoveGift(5000, 5200)
+assert(can1 == true and can2 == false and can3 == true, "Love gift cooldown check failed")
 
-local expired = PureLogic.computeDailyStreakState(100000, 100000 + 200000, 5)
-assert(expired.CanClaim == true and expired.NextStreak == 1, "Expired window should reset streak to 1")
+local prof = PureVNLogic.sanitizeProfile({ Diamonds = -50, Language = "KU", ActiveRouteId = "layla" })
+assert(prof.Diamonds == 0 and prof.ActiveRouteId == "layla" and prof.Routes.aria ~= nil, "Profile sanitizer failed")
 
-local pick = PureLogic.pickWeighted({
-	{ Id = "a", Weight = 10 },
-	{ Id = "b", Weight = 20 },
-	{ Id = "c", Weight = 70 },
-}, 0.15)
-assert(pick == "b", "Weighted roll 0.15 of 100 should hit bucket b")
-
-local reward = PureLogic.computeSurvivalReward(true, 100, 3, true, 1.5)
-assert(reward.Coins >= 400 and reward.XP >= 180, "Survival reward calculation mismatch")
-
-assert(PureLogic.computeTargetBotCount(1, 9, 8) == 8, "1 human should spawn 8 bots")
-assert(PureLogic.computeTargetBotCount(9, 9, 8) == 0, "9 humans should spawn 0 bots")
-
-local actionDodge = PureLogic.decideBotTowerAction({
-	CurrentY = 30,
-	LavaTopY = 10,
-	DistToWaypointXZ = 8,
-	HeightDelta = 4,
-	RequiresJump = false,
-	NearestMeteorDist = 9,
-	SkillRating = 0.8,
-	TimeAtCurrentStage = 0.5,
-})
-assert(actionDodge == "DodgeHazard", "Nearby meteor should trigger DodgeHazard")
-
-local actionJump = PureLogic.decideBotTowerAction({
-	CurrentY = 24,
-	LavaTopY = 20,
-	DistToWaypointXZ = 5,
-	HeightDelta = 4,
-	RequiresJump = true,
-	NearestMeteorDist = -1,
-	SkillRating = 0.5,
-	TimeAtCurrentStage = 0.05,
-})
-assert(actionJump == "PrecisionJump", "Urgent lava should skip EdgePause and PrecisionJump")
-
-local safeProfile = PureLogic.sanitizeSaveProfile({ Coins = -999, Wins = 4.9, Language = "KU" })
-assert(safeProfile.Coins == 0 and safeProfile.Wins == 4 and safeProfile.Language == "KU", "Profile sanitizer failed")
-assert(safeProfile.OwnedItems.gear_none == true, "Default owned items missing")
-
-return "ALL_PURELOGIC_TESTS_PASSED"
+return "PURE_VN_LOGIC_OK"
 `;
+  const res1 = vm.execute(pureTestChunk);
+  console.log(`[verify_luau] PureVNLogic unit tests:`, res1);
 
-  const result = vm.execute(testableChunk);
-  console.log(`[verify_luau] Runtime unit tests result:`, result);
+  // 2. Story graph integrity check on StoryCatalog.luau (mock Color3 for pure Luau VM)
+  const storySource = fs.readFileSync(
+    path.join(rootDir, "src/shared/StoryCatalog.luau"),
+    "utf8"
+  );
+  const storyTestChunk =
+    `
+local Color3 = {
+	fromRGB = function(r, g, b) return { R = r, G = g, B = b } end,
+	new = function(r, g, b) return { R = r, G = g, B = b } end,
+}
+` +
+    storySource.replace(/return\s+StoryCatalog\s*$/, "") +
+    `
+assert(#StoryCatalog.RoutesOrder == 4, "Expected 4 complete romance routes")
+local totalNodes = 0
+local totalChoices = 0
+for _, route in ipairs(StoryCatalog.RoutesOrder) do
+	assert(route.Nodes[route.StartNodeId] ~= nil, "Missing StartNodeId for " .. route.Id)
+	assert(route.Endings.PassionateFlame ~= nil and route.Endings.MidnightSecret ~= nil and route.Endings.StarlightPromise ~= nil, "Missing endings for " .. route.Id)
+	for nodeId, node in pairs(route.Nodes) do
+		totalNodes += 1
+		assert(#node.NarrationKU > 10 and #node.SpeakerLineKU > 10, "Empty Kurdish text in " .. nodeId)
+		assert(#node.NarrationEN > 10 and #node.SpeakerLineEN > 10, "Empty English text in " .. nodeId)
+		if node.Choices then
+			for _, c in ipairs(node.Choices) do
+				totalChoices += 1
+				assert(route.Nodes[c.NextNodeId] ~= nil, "Broken choice NextNodeId " .. tostring(c.NextNodeId) .. " in " .. nodeId)
+			end
+		elseif not node.IsClimaxEndingTrigger then
+			assert(node.NextNodeId ~= nil and route.Nodes[node.NextNodeId] ~= nil, "Dead-end node " .. nodeId)
+		end
+	end
+end
+local formatted = StoryCatalog.formatText("سڵاو {player}!", "ئارام")
+assert(formatted == "سڵاو ئارام!", "formatText failed")
+return string.format("STORY_GRAPH_OK (%d routes, %d nodes, %d choices)", #StoryCatalog.RoutesOrder, totalNodes, totalChoices)
+`;
+  const res2 = vm.execute(storyTestChunk);
+  console.log(`[verify_luau] StoryCatalog graph verification:`, res2);
 }
 
 main().catch((err) => {

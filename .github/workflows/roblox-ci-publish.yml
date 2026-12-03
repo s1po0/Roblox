@@ -1,4 +1,4 @@
-name: Build & Publish Solaris Surge to Roblox
+name: Build & Publish Velvet Midnight to Roblox
 
 on:
   push:
@@ -26,14 +26,14 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Compile All Luau Modules & Run Unit Tests
+      - name: Compile All Luau Modules & Verify Story Graph
         run: |
           mkdir -p /tmp/luau-validator
           npm --prefix /tmp/luau-validator install --no-save @luau-rs/luau@0.739.0
           node scripts/verify_luau.mjs
 
       - name: Build Verified XML Place Backup (.rbxlx)
-        run: python3 scripts/build_rbxlx.py build/SolarisSurge.rbxlx
+        run: python3 scripts/build_rbxlx.py build/VelvetMidnight.rbxlx
 
       - name: Install Official Rojo v7.7.1 & Build Binary Place (.rbxl)
         run: |
@@ -41,23 +41,23 @@ jobs:
           unzip -o /tmp/rojo.zip -d /tmp/rojo-bin
           chmod +x /tmp/rojo-bin/rojo
           /tmp/rojo-bin/rojo --version
-          /tmp/rojo-bin/rojo build default.project.json -o SolarisSurge.rbxl
-          ls -lh SolarisSurge.rbxl build/SolarisSurge.rbxlx
+          /tmp/rojo-bin/rojo build default.project.json -o VelvetMidnight.rbxl
+          ls -lh VelvetMidnight.rbxl build/VelvetMidnight.rbxlx
 
       - name: Publish Live to Roblox Open Cloud (Zero Studio)
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
           ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
-        run: python3 scripts/publish_open_cloud.py SolarisSurge.rbxl
+        run: python3 scripts/publish_open_cloud.py VelvetMidnight.rbxl
 
       - name: Upload Compiled Place Artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SolarisSurge-Place-Build
+          name: VelvetMidnight-Place-Build
           path: |
-            SolarisSurge.rbxl
-            build/SolarisSurge.rbxlx
+            VelvetMidnight.rbxl
+            build/VelvetMidnight.rbxlx
             publish_result.json
           if-no-files-found: ignore

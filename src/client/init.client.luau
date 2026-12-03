@@ -1,25 +1,29 @@
 --!strict
--- Fault-isolated Client Bootstrap for Solaris Surge: Lava & Chaos Survival.
+--[[
+	init.client.luau
+	Client bootstrap for "شەوی مەخمەلی • Velvet Midnight: Interactive Romance Novel".
+	Hides default Roblox Backpack/Health/PlayerList/Emotes clutter and launches
+	the 3D Cinema Romance Stage, Audio Heartbeat Engine, and Visual Novel Interface.
+]]
 
-local CameraAndJuiceController = require(script:WaitForChild("CameraAndJuiceController"))
-local HUDController = require(script:WaitForChild("HUDController"))
-local MovementAbilityController = require(script:WaitForChild("MovementAbilityController"))
-local VFXController = require(script:WaitForChild("VFXController"))
+local StarterGui = game:GetService("StarterGui")
 
-local function launchController(name: string, fn: () -> ())
-	task.spawn(function()
-		local ok, err = xpcall(fn, function(e)
-			return `{e}\n{debug.traceback()}`
+local ActorAndCameraDirector = require(script:WaitForChild("ActorAndCameraDirector"))
+local RomanceAudioController = require(script:WaitForChild("RomanceAudioController"))
+local VNInterfaceController = require(script:WaitForChild("VNInterfaceController"))
+
+task.spawn(function()
+	for _ = 1, 6 do
+		pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.EmotesMenu, false)
 		end)
-		if not ok then
-			warn(`[SolarisSurgeClient] {name} error: {err}`)
-		end
-	end)
-end
+		task.wait(0.5)
+	end
+end)
 
-launchController("CameraAndJuiceController", CameraAndJuiceController.init)
-launchController("HUDController", HUDController.init)
-launchController("MovementAbilityController", MovementAbilityController.init)
-launchController("VFXController", VFXController.init)
-
-print("[SolarisSurge] Client initialized — HUD, VFX, Camera Shake & Movement Gears online.")
+RomanceAudioController.init()
+ActorAndCameraDirector.init()
+VNInterfaceController.init()

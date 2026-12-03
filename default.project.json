@@ -1,5 +1,5 @@
 {
-  "name": "SolarisSurge",
+  "name": "VelvetMidnight",
   "tree": {
     "$className": "DataModel",
     "ReplicatedFirst": {
@@ -25,10 +25,11 @@
       "$className": "StarterPlayer",
       "$ignoreUnknownInstances": true,
       "$properties": {
+        "AutoJumpEnabled": false,
         "CharacterUseJumpPower": true,
-        "CharacterJumpPower": 52.0,
-        "CharacterWalkSpeed": 16.0,
-        "CameraMaxZoomDistance": 60.0,
+        "CharacterJumpPower": 0.0,
+        "CharacterWalkSpeed": 0.0,
+        "CameraMaxZoomDistance": 40.0,
         "CameraMinZoomDistance": 0.5
       },
       "StarterPlayerScripts": {
@@ -47,20 +48,20 @@
       "$className": "Workspace",
       "$ignoreUnknownInstances": true,
       "$properties": {
-        "FallenPartsDestroyHeight": -350.0,
+        "FallenPartsDestroyHeight": -450.0,
         "Gravity": 196.2
       },
-      "LobbyAnchorFloor": {
+      "GreenroomFloor": {
         "$className": "Part",
         "$properties": {
           "Anchored": true,
           "CanCollide": true,
           "Transparency": 1.0,
-          "Position": [0.0, 173.0, -245.0],
-          "Size": [96.0, 4.0, 84.0]
+          "Position": [0.0, -45.0, -600.0],
+          "Size": [48.0, 4.0, 48.0]
         }
       },
-      "LobbyPrimarySpawn": {
+      "GreenroomSpawn": {
         "$className": "SpawnLocation",
         "$properties": {
           "Anchored": true,
@@ -68,8 +69,8 @@
           "Neutral": true,
           "Duration": 0,
           "Transparency": 1.0,
-          "Position": [0.0, 175.3, -245.0],
-          "Size": [14.0, 0.5, 14.0]
+          "Position": [0.0, -42.5, -600.0],
+          "Size": [12.0, 0.5, 12.0]
         }
       }
     },
