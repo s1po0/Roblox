@@ -1,14 +1,14 @@
 --!strict
 --[[
 	LightingAndStageService.luau
-	Constructs the velvet midnight lighting + bokeh DepthOfField and the 4 atmospheric
-	3D Romantic Cinema Sets:
-	  1. PenthouseBalcony  (X = 0,   Y = 120, Z = 0)
-	  2. CrimsonLounge     (X = 140, Y = 120, Z = 0)
-	  3. SecretLibrary     (X = 280, Y = 120, Z = 0)
-	  4. MoonlitRooftop    (X = 420, Y = 120, Z = 0)
-	Each set exposes an invisible `StageOrigin` Part facing -Z (actor stands at StageOrigin,
-	facing +Z toward the cinema camera!).
+	Constructs the velvet midnight lighting + bokeh DepthOfField and the 6 atmospheric
+	3D Romantic Cinema Sets for "شەوی مەخمەلی: ڤێلای قەدەغەکراو • Velvet Midnight":
+	  0. InfinityPool      (X = -140, Y = 120, Z = 0)  -- Opening Poolside Party & Submerged Tease
+	  1. PenthouseBalcony  (X = 0,    Y = 120, Z = 0)  -- Midnight Rain & Strawberries
+	  2. CrimsonLounge     (X = 140,  Y = 120, Z = 0)  -- Truth or Dare & Candlelit Lounge
+	  3. SecretLibrary     (X = 280,  Y = 120, Z = 0)  -- Private Dressing Alcove / Fireside Library
+	  4. MoonlitRooftop    (X = 420,  Y = 120, Z = 0)  -- Starlit Rose Pergola & Dawn Horizon
+	  5. VelvetBedroom     (X = 560,  Y = 120, Z = 0)  -- Royal Silk Canopy Suite (2:00 AM Rule-Break)
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -55,25 +55,20 @@ end
 
 local function buildCandleCluster(parent: Instance, basePos: Vector3)
 	local offsets = {
-		{ Pos = Vector3.new(0, 0, 0), H = 1.1 },
-		{ Pos = Vector3.new(0.45, 0, 0.25), H = 0.78 },
-		{ Pos = Vector3.new(-0.4, 0, 0.2), H = 0.62 },
+		{ Pos = Vector3.new(0, 0, 0), H = 1.05 },
+		{ Pos = Vector3.new(0.42, 0, 0.24), H = 0.74 },
+		{ Pos = Vector3.new(-0.38, 0, 0.18), H = 0.58 },
 	}
 	for idx, c in ipairs(offsets) do
-		local body = makePart({
+		makePart({
 			Name = "Candle_" .. idx,
-			Size = Vector3.new(0.28, c.H, 0.28),
+			Size = Vector3.new(0.26, c.H, 0.26),
 			CFrame = CFrame.new(basePos + c.Pos + Vector3.new(0, c.H * 0.5, 0)),
 			Color = Color3.fromRGB(246, 234, 218),
 			Material = Enum.Material.SmoothPlastic,
-			Shape = Enum.PartType.Cylinder,
 			Parent = parent,
 		})
-		body.Orientation = Vector3.new(0, 0, 90)
-		-- Cylinder X axis is length when rotated 90 Z, so adjust size cleanly using regular block cylinder look:
-		body.Shape = Enum.PartType.Block
-		body.Orientation = Vector3.new(0, 0, 0)
-		local corner = makePart({
+		local flame = makePart({
 			Name = "Flame_" .. idx,
 			Size = Vector3.new(0.12, 0.2, 0.12),
 			CFrame = CFrame.new(basePos + c.Pos + Vector3.new(0, c.H + 0.12, 0)),
@@ -83,17 +78,17 @@ local function buildCandleCluster(parent: Instance, basePos: Vector3)
 			Parent = parent,
 		})
 		if idx == 1 then
-			addWarmLight(corner, Color3.fromRGB(255, 188, 118), 0.95, 16)
+			addWarmLight(flame, Color3.fromRGB(255, 188, 118), 0.95, 16)
 		end
 	end
 end
 
-local function createSetFolder(root: Instance, name: string, center: Vector3): (Model, Part)
+local function createSetFolder(root: Instance, name: string, center: Vector3): Model
 	local model = Instance.new("Model")
 	model.Name = name
 	model.Parent = root
 
-	local origin = makePart({
+	makePart({
 		Name = "StageOrigin",
 		Size = Vector3.new(1, 1, 1),
 		CFrame = CFrame.new(center),
@@ -102,7 +97,6 @@ local function createSetFolder(root: Instance, name: string, center: Vector3): (
 		Parent = model,
 	})
 
-	-- Key & rim cinema lights around the actor so their face/outfit looks sculpted & warm without glare
 	local keyAnchor = makePart({
 		Name = "KeyLightAnchor",
 		Size = Vector3.new(0.5, 0.5, 0.5),
@@ -123,14 +117,116 @@ local function createSetFolder(root: Instance, name: string, center: Vector3): (
 	})
 	addWarmLight(rimAnchor, Color3.fromRGB(232, 112, 168), 0.85, 18)
 
-	return model, origin
+	return model
 end
 
--- 1. PENTHOUSE BALCONY (Midnight Rain & City Skyline)
+-- 0. INFINITY POOL TERRACE (Villa Arrival & Midnight Pool Temptation)
+local function buildInfinityPool(root: Instance, center: Vector3)
+	local setModel = createSetFolder(root, "InfinityPool", center)
+
+	-- Warm travertine marble deck where actor stands at poolside edge
+	makePart({
+		Name = "PoolDeck",
+		Size = Vector3.new(36, 1.2, 14),
+		CFrame = CFrame.new(center + Vector3.new(0, -0.6, 4.5)),
+		Color = Color3.fromRGB(44, 34, 42),
+		Material = Enum.Material.Marble,
+		Parent = setModel,
+	})
+	makePart({
+		Name = "GoldCopingEdge",
+		Size = Vector3.new(34, 0.14, 0.45),
+		CFrame = CFrame.new(center + Vector3.new(0, 0.04, -2.3)),
+		Color = Color3.fromRGB(208, 166, 102),
+		Material = Enum.Material.Foil,
+		Parent = setModel,
+	})
+
+	-- Shimmering turquoise-sapphire infinity pool water behind actor (-Z)
+	local water = makePart({
+		Name = "InfinityWater",
+		Size = Vector3.new(34, 0.9, 16),
+		CFrame = CFrame.new(center + Vector3.new(0, -0.42, -10.4)),
+		Color = Color3.fromRGB(28, 138, 168),
+		Material = Enum.Material.Glass,
+		Transparency = 0.25,
+		Parent = setModel,
+	})
+	addWarmLight(water, Color3.fromRGB(64, 196, 224), 0.95, 22)
+
+	makePart({
+		Name = "PoolBasinFloor",
+		Size = Vector3.new(34, 0.6, 16.4),
+		CFrame = CFrame.new(center + Vector3.new(0, -1.2, -10.4)),
+		Color = Color3.fromRGB(16, 56, 78),
+		Material = Enum.Material.Slate,
+		Parent = setModel,
+	})
+
+	-- Luxury Cabana Arch & Sheer Drapes flanking the pool
+	for _, side in ipairs({ -1, 1 }) do
+		makePart({
+			Name = "CabanaPost_" .. side,
+			Size = Vector3.new(0.9, 10.5, 0.9),
+			CFrame = CFrame.new(center + Vector3.new(side * 7.8, 5.2, -2.2)),
+			Color = Color3.fromRGB(52, 34, 40),
+			Material = Enum.Material.Wood,
+			Parent = setModel,
+		})
+		makePart({
+			Name = "SheerCurtain_" .. side,
+			Size = Vector3.new(2.2, 9.6, 0.35),
+			CFrame = CFrame.new(center + Vector3.new(side * 6.6, 4.8, -2.1)),
+			Color = Color3.fromRGB(238, 214, 224),
+			Material = Enum.Material.Fabric,
+			Transparency = 0.32,
+			Parent = setModel,
+		})
+		buildCandleCluster(setModel, center + Vector3.new(side * 4.6, 0.08, -2.1))
+	end
+	makePart({
+		Name = "CabanaTopBeam",
+		Size = Vector3.new(17.5, 0.55, 0.9),
+		CFrame = CFrame.new(center + Vector3.new(0, 10.5, -2.2)),
+		Color = Color3.fromRGB(52, 34, 40),
+		Material = Enum.Material.Wood,
+		Parent = setModel,
+	})
+
+	-- Soft rising warm pool mist / fireflies
+	local mistPart = makePart({
+		Name = "PoolMist",
+		Size = Vector3.new(22, 0.4, 10),
+		CFrame = CFrame.new(center + Vector3.new(0, 0.2, -6.5)),
+		Color = Color3.new(1, 1, 1),
+		Transparency = 1,
+		Parent = setModel,
+	})
+	local fireflies = Instance.new("ParticleEmitter")
+	fireflies.Texture = "rbxassetid://241685484"
+	fireflies.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(118, 226, 246)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(252, 188, 128)),
+	})
+	fireflies.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.55),
+		NumberSequenceKeypoint.new(0.5, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fireflies.Size = NumberSequence.new(0.18)
+	fireflies.Lifetime = NumberRange.new(3.5, 5.5)
+	fireflies.Rate = 12
+	fireflies.Speed = NumberRange.new(0.6, 1.3)
+	fireflies.EmissionDirection = Enum.NormalId.Top
+	fireflies.LightInfluence = 0.3
+	fireflies.Brightness = 1.15
+	fireflies.Parent = mistPart
+end
+
+-- 1. PENTHOUSE BALCONY (Midnight Rain & Skyline)
 local function buildPenthouseBalcony(root: Instance, center: Vector3)
 	local setModel = createSetFolder(root, "PenthouseBalcony", center)
 
-	-- Dark marble terrace floor + gold inlay border
 	makePart({
 		Name = "MarbleFloor",
 		Size = Vector3.new(34, 1.2, 26),
@@ -147,8 +243,6 @@ local function buildPenthouseBalcony(root: Instance, center: Vector3)
 		Material = Enum.Material.Foil,
 		Parent = setModel,
 	})
-
-	-- Glass & wrought-iron balcony railing behind actor (-Z)
 	makePart({
 		Name = "BalconyGlass",
 		Size = Vector3.new(30, 3.6, 0.18),
@@ -167,7 +261,6 @@ local function buildPenthouseBalcony(root: Instance, center: Vector3)
 		Parent = setModel,
 	})
 
-	-- Side luxury columns & warm sconces
 	for _, side in ipairs({ -1, 1 }) do
 		makePart({
 			Name = "Pillar_" .. side,
@@ -180,32 +273,12 @@ local function buildPenthouseBalcony(root: Instance, center: Vector3)
 		buildCandleCluster(setModel, center + Vector3.new(side * 5.2, 3.7, -4.15))
 	end
 
-	-- Bistro table with crimson rose & goblets to the side
-	makePart({
-		Name = "BistroTop",
-		Size = Vector3.new(2.6, 0.16, 2.6),
-		CFrame = CFrame.new(center + Vector3.new(-3.8, 2.9, -1.2)),
-		Color = Color3.fromRGB(34, 20, 30),
-		Material = Enum.Material.Marble,
-		Parent = setModel,
-	})
-	makePart({
-		Name = "BistroLeg",
-		Size = Vector3.new(0.28, 2.9, 0.28),
-		CFrame = CFrame.new(center + Vector3.new(-3.8, 1.45, -1.2)),
-		Color = Color3.fromRGB(178, 138, 82),
-		Material = Enum.Material.Metal,
-		Parent = setModel,
-	})
-	buildCandleCluster(setModel, center + Vector3.new(-3.8, 2.98, -1.2))
-
-	-- Distant bokeh city skyline silhouettes behind the balcony (-Z)
 	local towerSpecs = {
-		{ X = -26, Z = -46, W = 9, H = 42 },
-		{ X = -14, Z = -38, W = 7.5, H = 34 },
-		{ X = -3, Z = -52, W = 10, H = 54 },
-		{ X = 9, Z = -42, W = 8, H = 39 },
-		{ X = 22, Z = -48, W = 9.5, H = 46 },
+		{ X = -24, Z = -46, W = 9, H = 42 },
+		{ X = -12, Z = -38, W = 7.5, H = 34 },
+		{ X = 0, Z = -52, W = 10, H = 54 },
+		{ X = 12, Z = -42, W = 8, H = 39 },
+		{ X = 24, Z = -48, W = 9.5, H = 46 },
 	}
 	for idx, t in ipairs(towerSpecs) do
 		makePart({
@@ -216,15 +289,12 @@ local function buildPenthouseBalcony(root: Instance, center: Vector3)
 			Material = Enum.Material.SmoothPlastic,
 			Parent = setModel,
 		})
-		-- Soft warm distant window dots (Foil, NOT Neon, so bokeh blurs softly with zero glare!)
-		for row = 1, 6 do
+		for row = 1, 5 do
 			for col = -1, 1 do
 				makePart({
 					Name = string.format("Win_%d_%d_%d", idx, row, col),
 					Size = Vector3.new(0.75, 0.45, 0.1),
-					CFrame = CFrame.new(
-						center + Vector3.new(t.X + col * 2.1, -2 + row * 4.2, t.Z + 3.05)
-					),
+					CFrame = CFrame.new(center + Vector3.new(t.X + col * 2.1, -1 + row * 4.5, t.Z + 3.05)),
 					Color = if (row + col + idx) % 2 == 0
 						then Color3.fromRGB(232, 182, 112)
 						else Color3.fromRGB(198, 112, 152),
@@ -235,7 +305,6 @@ local function buildPenthouseBalcony(root: Instance, center: Vector3)
 		end
 	end
 
-	-- Gentle midnight rain emitter beyond the railing
 	local rainEmitterPart = makePart({
 		Name = "RainCanopy",
 		Size = Vector3.new(28, 0.5, 8),
@@ -254,7 +323,7 @@ local function buildPenthouseBalcony(root: Instance, center: Vector3)
 	})
 	rain.Size = NumberSequence.new(0.16)
 	rain.Lifetime = NumberRange.new(0.9, 1.2)
-	rain.Rate = 42
+	rain.Rate = 40
 	rain.Speed = NumberRange.new(22, 28)
 	rain.EmissionDirection = Enum.NormalId.Bottom
 	rain.LightInfluence = 0.6
@@ -281,8 +350,6 @@ local function buildCrimsonLounge(root: Instance, center: Vector3)
 		Material = Enum.Material.Fabric,
 		Parent = setModel,
 	})
-
-	-- Back wall & lush crimson velvet curtains
 	makePart({
 		Name = "BackWall",
 		Size = Vector3.new(32, 15, 1),
@@ -304,33 +371,6 @@ local function buildCrimsonLounge(root: Instance, center: Vector3)
 		end
 	end
 
-	-- Arched golden mirror/window frame behind actor
-	makePart({
-		Name = "GoldBackdropPanel",
-		Size = Vector3.new(6.8, 10.5, 0.25),
-		CFrame = CFrame.new(center + Vector3.new(0, 5.5, -5.9)),
-		Color = Color3.fromRGB(48, 22, 36),
-		Material = Enum.Material.Marble,
-		Parent = setModel,
-	})
-	makePart({
-		Name = "GoldFrameLeft",
-		Size = Vector3.new(0.24, 10.6, 0.35),
-		CFrame = CFrame.new(center + Vector3.new(-3.4, 5.5, -5.8)),
-		Color = Color3.fromRGB(204, 162, 96),
-		Material = Enum.Material.Foil,
-		Parent = setModel,
-	})
-	makePart({
-		Name = "GoldFrameRight",
-		Size = Vector3.new(0.24, 10.6, 0.35),
-		CFrame = CFrame.new(center + Vector3.new(3.4, 5.5, -5.8)),
-		Color = Color3.fromRGB(204, 162, 96),
-		Material = Enum.Material.Foil,
-		Parent = setModel,
-	})
-
-	-- Burgundy Velvet Sofa & Grand Piano silhouette
 	makePart({
 		Name = "SofaSeat",
 		Size = Vector3.new(7.5, 1.3, 2.8),
@@ -347,8 +387,6 @@ local function buildCrimsonLounge(root: Instance, center: Vector3)
 		Material = Enum.Material.Fabric,
 		Parent = setModel,
 	})
-
-	-- Sleek Grand Piano to the right
 	makePart({
 		Name = "PianoBody",
 		Size = Vector3.new(5.2, 1.1, 4.4),
@@ -357,20 +395,11 @@ local function buildCrimsonLounge(root: Instance, center: Vector3)
 		Material = Enum.Material.SmoothPlastic,
 		Parent = setModel,
 	})
-	makePart({
-		Name = "PianoKeys",
-		Size = Vector3.new(3.8, 0.18, 0.65),
-		CFrame = CFrame.new(center + Vector3.new(4.6, 2.65, -0.7)) * CFrame.Angles(0, math.rad(-24), 0),
-		Color = Color3.fromRGB(244, 238, 228),
-		Material = Enum.Material.SmoothPlastic,
-		Parent = setModel,
-	})
-
 	buildCandleCluster(setModel, center + Vector3.new(4.8, 3.36, -2.4))
 	buildCandleCluster(setModel, center + Vector3.new(-3.2, 0.1, -3.8))
 end
 
--- 3. SECRET MIDNIGHT LIBRARY (Mahogany Bookcases & Warm Hearth)
+-- 3. SECRET LIBRARY & DRESSING ALCOVE
 local function buildSecretLibrary(root: Instance, center: Vector3)
 	local setModel = createSetFolder(root, "SecretLibrary", center)
 
@@ -382,8 +411,6 @@ local function buildSecretLibrary(root: Instance, center: Vector3)
 		Material = Enum.Material.WoodPlanks,
 		Parent = setModel,
 	})
-
-	-- Tall mahogany bookshelves directly behind actor (-Z = -3.4) for intimate "backed against the shelf" framing
 	makePart({
 		Name = "BookcaseWall",
 		Size = Vector3.new(26, 14, 1.4),
@@ -400,22 +427,22 @@ local function buildSecretLibrary(root: Instance, center: Vector3)
 		Color3.fromRGB(42, 78, 58),
 		Color3.fromRGB(92, 34, 68),
 	}
-	for shelf = 1, 5 do
-		local y = shelf * 2.2
+	for shelf = 1, 4 do
+		local y = shelf * 2.4
 		makePart({
 			Name = "ShelfPlank_" .. shelf,
-			Size = Vector3.new(24, 0.22, 1.7),
+			Size = Vector3.new(22, 0.22, 1.7),
 			CFrame = CFrame.new(center + Vector3.new(0, y, -3.5)),
 			Color = Color3.fromRGB(62, 34, 24),
 			Material = Enum.Material.Wood,
 			Parent = setModel,
 		})
-		for b = -10, 10 do
+		for b = -8, 8 do
 			local col = bookColors[((math.abs(b) + shelf) % #bookColors) + 1]
 			makePart({
 				Name = string.format("Book_%d_%d", shelf, b),
-				Size = Vector3.new(0.75, 1.45 + ((b % 3) * 0.14), 0.95),
-				CFrame = CFrame.new(center + Vector3.new(b * 0.92, y + 0.85, -3.45)),
+				Size = Vector3.new(0.82, 1.5, 0.95),
+				CFrame = CFrame.new(center + Vector3.new(b * 1.05, y + 0.85, -3.45)),
 				Color = col,
 				Material = Enum.Material.SmoothPlastic,
 				Parent = setModel,
@@ -423,15 +450,6 @@ local function buildSecretLibrary(root: Instance, center: Vector3)
 		end
 	end
 
-	-- Warm stone hearth on the right casting amber glow
-	makePart({
-		Name = "FireplaceMantel",
-		Size = Vector3.new(1.8, 5.2, 6.4),
-		CFrame = CFrame.new(center + Vector3.new(7.5, 2.6, -0.5)),
-		Color = Color3.fromRGB(54, 42, 46),
-		Material = Enum.Material.Slate,
-		Parent = setModel,
-	})
 	local hearthGlow = makePart({
 		Name = "HearthEmbers",
 		Size = Vector3.new(0.8, 1.4, 2.8),
@@ -441,10 +459,10 @@ local function buildSecretLibrary(root: Instance, center: Vector3)
 		Parent = setModel,
 	})
 	addWarmLight(hearthGlow, Color3.fromRGB(255, 156, 86), 1.25, 20)
-	buildCandleCluster(setModel, center + Vector3.new(-4.8, 2.35, -3.1))
+	buildCandleCluster(setModel, center + Vector3.new(-4.8, 2.52, -3.1))
 end
 
--- 4. MOONLIT ROSE ROOFTOP GARDEN (Climax & Romantic Endings)
+-- 4. MOONLIT ROSE ROOFTOP GARDEN
 local function buildMoonlitRooftop(root: Instance, center: Vector3)
 	local setModel = createSetFolder(root, "MoonlitRooftop", center)
 
@@ -456,8 +474,6 @@ local function buildMoonlitRooftop(root: Instance, center: Vector3)
 		Material = Enum.Material.Marble,
 		Parent = setModel,
 	})
-
-	-- White marble pergola columns & overhead beams
 	for _, x in ipairs({ -6.5, 6.5 }) do
 		for _, z in ipairs({ -4.5, 3.5 }) do
 			makePart({
@@ -481,7 +497,6 @@ local function buildMoonlitRooftop(root: Instance, center: Vector3)
 		})
 	end
 
-	-- Lush crimson rose hedges flanking the romantic archway
 	for _, side in ipairs({ -1, 1 }) do
 		local hedge = makePart({
 			Name = "RoseBush_" .. side,
@@ -491,13 +506,11 @@ local function buildMoonlitRooftop(root: Instance, center: Vector3)
 			Material = Enum.Material.Grass,
 			Parent = setModel,
 		})
-		for r = 1, 8 do
+		for r = 1, 6 do
 			makePart({
 				Name = string.format("RoseBloom_%d_%d", side, r),
 				Size = Vector3.new(0.55, 0.55, 0.55),
-				CFrame = CFrame.new(
-					hedge.Position + Vector3.new((r % 3 - 1) * 1.1, 0.9 + (r % 2) * 0.6, 1.2 - (r % 3) * 0.5)
-				),
+				CFrame = CFrame.new(hedge.Position + Vector3.new((r % 3 - 1) * 1.1, 0.9 + (r % 2) * 0.6, 1.1)),
 				Color = if r % 2 == 0 then Color3.fromRGB(214, 32, 74) else Color3.fromRGB(246, 98, 138),
 				Material = Enum.Material.SmoothPlastic,
 				Shape = Enum.PartType.Ball,
@@ -506,7 +519,6 @@ local function buildMoonlitRooftop(root: Instance, center: Vector3)
 		end
 	end
 
-	-- Soft drifting crimson & blush rose petals overhead (low brightness, zero glare!)
 	local petalCanopy = makePart({
 		Name = "PetalCanopy",
 		Size = Vector3.new(16, 0.5, 12),
@@ -535,29 +547,116 @@ local function buildMoonlitRooftop(root: Instance, center: Vector3)
 	petals.EmissionDirection = Enum.NormalId.Bottom
 	petals.LightInfluence = 0.5
 	petals.Parent = petalCanopy
+end
 
-	buildCandleCluster(setModel, center + Vector3.new(-3.4, 0.05, -2.8))
-	buildCandleCluster(setModel, center + Vector3.new(3.4, 0.05, -2.8))
+-- 5. ROYAL VELVET CANOPY BEDROOM SUITE (2:00 AM Forbidden Temptation)
+local function buildVelvetBedroom(root: Instance, center: Vector3)
+	local setModel = createSetFolder(root, "VelvetBedroom", center)
+
+	makePart({
+		Name = "SuiteFloor",
+		Size = Vector3.new(32, 1.2, 26),
+		CFrame = CFrame.new(center + Vector3.new(0, -0.6, 2)),
+		Color = Color3.fromRGB(32, 14, 24),
+		Material = Enum.Material.WoodPlanks,
+		Parent = setModel,
+	})
+	makePart({
+		Name = "PlushSilkCarpet",
+		Size = Vector3.new(18, 0.1, 14),
+		CFrame = CFrame.new(center + Vector3.new(0, 0.05, -0.5)),
+		Color = Color3.fromRGB(88, 16, 42),
+		Material = Enum.Material.Fabric,
+		Parent = setModel,
+	})
+
+	-- King-sized Four-Poster Canopy Bed behind actor (-Z = -3.8)
+	makePart({
+		Name = "BedFrameBase",
+		Size = Vector3.new(8.8, 1.1, 6.8),
+		CFrame = CFrame.new(center + Vector3.new(0, 0.55, -4.4)),
+		Color = Color3.fromRGB(44, 22, 32),
+		Material = Enum.Material.Wood,
+		Parent = setModel,
+	})
+	makePart({
+		Name = "SilkMattress",
+		Size = Vector3.new(8.2, 0.85, 6.4),
+		CFrame = CFrame.new(center + Vector3.new(0, 1.45, -4.4)),
+		Color = Color3.fromRGB(154, 22, 58),
+		Material = Enum.Material.Fabric,
+		Parent = setModel,
+	})
+	makePart({
+		Name = "TuftedHeadboard",
+		Size = Vector3.new(8.8, 5.2, 0.65),
+		CFrame = CFrame.new(center + Vector3.new(0, 3.2, -7.5)),
+		Color = Color3.fromRGB(118, 16, 46),
+		Material = Enum.Material.Fabric,
+		Parent = setModel,
+	})
+
+	-- Silk pillows & scattered rose petals
+	for _, px in ipairs({ -2.1, 2.1 }) do
+		makePart({
+			Name = "SilkPillow_" .. px,
+			Size = Vector3.new(2.8, 0.65, 1.4),
+			CFrame = CFrame.new(center + Vector3.new(px, 2.1, -6.5)) * CFrame.Angles(math.rad(18), 0, 0),
+			Color = Color3.fromRGB(244, 218, 228),
+			Material = Enum.Material.Fabric,
+			Parent = setModel,
+		})
+	end
+
+	-- Four Golden Canopy Posts & Draped Burgundy Silk Curtains
+	for _, px in ipairs({ -4.2, 4.2 }) do
+		for _, pz in ipairs({ -7.5, -1.3 }) do
+			makePart({
+				Name = string.format("CanopyPost_%d_%d", px, pz),
+				Size = Vector3.new(0.32, 9.2, 0.32),
+				CFrame = CFrame.new(center + Vector3.new(px, 4.6, pz)),
+				Color = Color3.fromRGB(206, 164, 98),
+				Material = Enum.Material.Metal,
+				Parent = setModel,
+			})
+		end
+		makePart({
+			Name = "SideSheerDrape_" .. px,
+			Size = Vector3.new(0.25, 8.2, 2.4),
+			CFrame = CFrame.new(center + Vector3.new(px, 4.4, -6.2)),
+			Color = Color3.fromRGB(186, 28, 72),
+			Material = Enum.Material.Fabric,
+			Transparency = 0.28,
+			Parent = setModel,
+		})
+	end
+
+	-- Nightstands & warm rose-amber bedside lamps
+	for _, side in ipairs({ -1, 1 }) do
+		makePart({
+			Name = "Nightstand_" .. side,
+			Size = Vector3.new(2.1, 2.1, 1.8),
+			CFrame = CFrame.new(center + Vector3.new(side * 6.2, 1.05, -6.4)),
+			Color = Color3.fromRGB(38, 20, 30),
+			Material = Enum.Material.Wood,
+			Parent = setModel,
+		})
+		buildCandleCluster(setModel, center + Vector3.new(side * 6.2, 2.12, -6.4))
+	end
 end
 
 function LightingAndStageService.init()
-	-- Clean existing post-processing effects
 	for _, child in ipairs(Lighting:GetChildren()) do
-		if
-			child:IsA("PostEffect")
-			or child:IsA("Sky")
-			or child:IsA("Atmosphere")
-		then
+		if child:IsA("PostEffect") or child:IsA("Sky") or child:IsA("Atmosphere") then
 			child:Destroy()
 		end
 	end
 
-	-- Calm, romantic starry midnight lighting with ZERO harsh glare
 	Lighting.ClockTime = 20.4
 	Lighting.Brightness = 1.15
 	Lighting.ExposureCompensation = -0.08
-	Lighting.Ambient = Color3.fromRGB(52, 32, 46)
-	Lighting.OutdoorAmbient = Color3.fromRGB(58, 38, 56)
+	Lighting.Ambient = Color3.fromRGB(54, 32, 48)
+	Lighting.OutdoorAmbient = Color3.fromRGB(60, 38, 56)
 	Lighting.ColorShift_Top = Color3.fromRGB(255, 214, 228)
 	Lighting.ColorShift_Bottom = Color3.fromRGB(36, 20, 34)
 	Lighting.EnvironmentDiffuseScale = 0.42
@@ -590,8 +689,8 @@ function LightingAndStageService.init()
 	cc.Name = "VelvetColorGrade"
 	cc.Brightness = 0.0
 	cc.Contrast = 0.08
-	cc.Saturation = 0.1
-	cc.TintColor = Color3.fromRGB(255, 240, 245)
+	cc.Saturation = 0.12
+	cc.TintColor = Color3.fromRGB(255, 238, 244)
 	cc.Parent = Lighting
 
 	local dof = Instance.new("DepthOfFieldEffect")
@@ -611,10 +710,12 @@ function LightingAndStageService.init()
 	setsRoot.Name = "VelvetCinemaSets"
 	setsRoot.Parent = workspace
 
+	buildInfinityPool(setsRoot, Vector3.new(-140, 120, 0))
 	buildPenthouseBalcony(setsRoot, Vector3.new(0, 120, 0))
 	buildCrimsonLounge(setsRoot, Vector3.new(140, 120, 0))
 	buildSecretLibrary(setsRoot, Vector3.new(280, 120, 0))
 	buildMoonlitRooftop(setsRoot, Vector3.new(420, 120, 0))
+	buildVelvetBedroom(setsRoot, Vector3.new(560, 120, 0))
 end
 
 return LightingAndStageService

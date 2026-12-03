@@ -21,7 +21,7 @@ local profiles: { [Player]: SaveProfile } = {}
 local store: DataStore? = nil
 
 pcall(function()
-	store = DataStoreService:GetDataStore("VelvetMidnight_Profile_v1")
+	store = DataStoreService:GetDataStore("VelvetMidnight_Profile_v2")
 end)
 
 local function loadForPlayer(player: Player): SaveProfile

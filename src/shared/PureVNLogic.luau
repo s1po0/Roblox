@@ -1,8 +1,8 @@
 --!strict
 --[[
 	PureVNLogic.luau
-	Pure, deterministic Visual Novel state engine for "Velvet Midnight".
-	Zero Roblox DataModel dependencies so it runs identically in Roblox & Luau VM unit tests.
+	Pure, deterministic Visual Novel state engine for "Velvet Midnight: Forbidden Villa".
+	Supports the 4-Chapter Opening Prologue + 4 Full 7-Chapter Character Routes.
 ]]
 
 local PureVNLogic = {}
@@ -11,6 +11,7 @@ export type RouteStats = {
 	Passion: number,
 	Affection: number,
 	CurrentNodeId: string,
+	HighestChapter: number,
 	Completed: boolean,
 }
 
@@ -18,6 +19,7 @@ export type SaveProfile = {
 	Diamonds: number,
 	Language: string,
 	ActiveRouteId: string,
+	HasStartedStory: boolean,
 	PlayerNickname: string,
 	LastGiftClaimTime: number,
 	Routes: { [string]: RouteStats },
@@ -39,16 +41,14 @@ function PureVNLogic.clampStat(value: number): number
 	return math.floor(value + 0.5)
 end
 
--- Computes live Heartbeat BPM (76 .. 148 BPM) from scene base tension + accumulated Passion/Affection
 function PureVNLogic.computeHeartBPM(baseTension: number, passion: number, affection: number, isCloseUp: boolean): number
 	local p = PureVNLogic.clampStat(passion)
 	local a = PureVNLogic.clampStat(affection)
 	local t = math.max(0, math.min(100, baseTension))
-	local bpm = 76 + (t * 0.36) + (p * 0.22) + (a * 0.08) + (if isCloseUp then 10 else 0)
-	return math.max(74, math.min(148, math.floor(bpm + 0.5)))
+	local bpm = 78 + (t * 0.36) + (p * 0.22) + (a * 0.08) + (if isCloseUp then 10 else 0)
+	return math.max(76, math.min(152, math.floor(bpm + 0.5)))
 end
 
--- Evaluates whether a choice (optionally costing free Diamonds) can be picked, returning updated stats
 function PureVNLogic.applyChoice(
 	currentDiamonds: number,
 	diamondCost: number,
@@ -67,22 +67,20 @@ function PureVNLogic.applyChoice(
 	return true, nextDiamonds, nextPassion, nextAffection
 end
 
--- Determines which of the 3 Romantic Endings a player unlocks at the climax of a route
 function PureVNLogic.resolveEndingTier(passion: number, affection: number): EndingTier
 	local p = PureVNLogic.clampStat(passion)
 	local a = PureVNLogic.clampStat(affection)
-	if p >= 62 and (p + a) >= 110 then
+	if p >= 65 and (p + a) >= 115 then
 		return "PassionateFlame"
-	elseif p >= 40 or (p + a) >= 75 then
+	elseif p >= 42 or (p + a) >= 78 then
 		return "MidnightSecret"
 	else
 		return "StarlightPromise"
 	end
 end
 
--- Free Love Gift cooldown check (every 180 seconds in-session so players ALWAYS have plenty of free Diamonds!)
 function PureVNLogic.canClaimLoveGift(lastClaimTimestamp: number, nowTimestamp: number): (boolean, number)
-	local cooldown = 180
+	local cooldown = 150
 	local elapsed = nowTimestamp - lastClaimTimestamp
 	if lastClaimTimestamp <= 0 or elapsed >= cooldown then
 		return true, 0
@@ -90,22 +88,24 @@ function PureVNLogic.canClaimLoveGift(lastClaimTimestamp: number, nowTimestamp: 
 	return false, math.max(1, math.ceil(cooldown - elapsed))
 end
 
-local DEFAULT_ROUTES = { "aria", "layla", "selin", "darian" }
+local DEFAULT_ROUTES = { "prologue", "aria", "layla", "selin", "darian" }
 
 function PureVNLogic.createDefaultProfile(): SaveProfile
 	local routes: { [string]: RouteStats } = {}
 	for _, id in ipairs(DEFAULT_ROUTES) do
 		routes[id] = {
-			Passion = 18,
-			Affection = 18,
+			Passion = 15,
+			Affection = 15,
 			CurrentNodeId = id .. "_1",
+			HighestChapter = 1,
 			Completed = false,
 		}
 	end
 	return {
-		Diamonds = 180,
+		Diamonds = 220,
 		Language = "KU",
-		ActiveRouteId = "aria",
+		ActiveRouteId = "prologue",
+		HasStartedStory = false,
 		PlayerNickname = "",
 		LastGiftClaimTime = 0,
 		Routes = routes,
@@ -128,6 +128,9 @@ function PureVNLogic.sanitizeProfile(raw: any): SaveProfile
 	if type(raw.ActiveRouteId) == "string" and def.Routes[raw.ActiveRouteId] ~= nil then
 		def.ActiveRouteId = raw.ActiveRouteId
 	end
+	if type(raw.HasStartedStory) == "boolean" then
+		def.HasStartedStory = raw.HasStartedStory
+	end
 	if type(raw.PlayerNickname) == "string" then
 		def.PlayerNickname = string.sub(raw.PlayerNickname, 1, 24)
 	end
@@ -140,11 +143,14 @@ function PureVNLogic.sanitizeProfile(raw: any): SaveProfile
 			local r = raw.Routes[id]
 			if type(r) == "table" then
 				def.Routes[id] = {
-					Passion = if type(r.Passion) == "number" then PureVNLogic.clampStat(r.Passion) else 18,
-					Affection = if type(r.Affection) == "number" then PureVNLogic.clampStat(r.Affection) else 18,
+					Passion = if type(r.Passion) == "number" then PureVNLogic.clampStat(r.Passion) else 15,
+					Affection = if type(r.Affection) == "number" then PureVNLogic.clampStat(r.Affection) else 15,
 					CurrentNodeId = if type(r.CurrentNodeId) == "string" and #r.CurrentNodeId > 0
 						then r.CurrentNodeId
 						else (id .. "_1"),
+					HighestChapter = if type(r.HighestChapter) == "number" and r.HighestChapter >= 1
+						then math.floor(r.HighestChapter)
+						else 1,
 					Completed = r.Completed == true,
 				}
 			end
