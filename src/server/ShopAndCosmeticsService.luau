@@ -85,8 +85,8 @@ function ShopAndCosmeticsService.applyTrailToModel(character: Model, trailId: st
 	trail.Attachment1 = attBottom
 	trail.FaceCamera = true
 	trail.LightInfluence = 0
-	trail.LightEmission = 0.85
-	trail.Brightness = 4.5
+	trail.LightEmission = 0.45
+	trail.Brightness = 1.35
 	trail.Lifetime = 0.55
 	trail.MinLength = 0.08
 	trail.WidthScale = NumberSequence.new({
@@ -126,21 +126,21 @@ function ShopAndCosmeticsService.applyTrailToModel(character: Model, trailId: st
 	sparks.Name = "AuraSpecs"
 	sparks.Texture = VFXCatalog.Textures.CrispSpecs
 	sparks.LightInfluence = 0
-	sparks.LightEmission = 1
-	sparks.Brightness = 8
+	sparks.LightEmission = 0.65
+	sparks.Brightness = 1.6
 	sparks.Color = trail.Color
 	sparks.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.2, 0.42),
+		NumberSequenceKeypoint.new(0.2, 0.24),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	sparks.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(0.8, 0.35),
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0.8, 0.55),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	sparks.Lifetime = NumberRange.new(0.35, 0.65)
-	sparks.Rate = 18
+	sparks.Lifetime = NumberRange.new(0.35, 0.6)
+	sparks.Rate = 7
 	sparks.Speed = NumberRange.new(2, 5.5)
 	sparks.SpreadAngle = Vector2.new(180, 180)
 	sparks.Acceleration = Vector3.new(0, 8, 0)
@@ -205,9 +205,9 @@ local function build3DPetModel(petItem: GameConfig.ShopItem): Model
 	local halo = Instance.new("Part")
 	halo.Name = "Halo"
 	halo.Shape = Enum.PartType.Cylinder
-	halo.Size = Vector3.new(0.12, 1.1, 1.1)
+	halo.Size = Vector3.new(0.1, 1.05, 1.05)
 	halo.Color = petItem.SecondaryColor
-	halo.Material = Enum.Material.Neon
+	halo.Material = Enum.Material.Foil
 	halo.Anchored = true
 	halo.CanCollide = false
 	halo.CanQuery = false
@@ -220,16 +220,16 @@ local function build3DPetModel(petItem: GameConfig.ShopItem): Model
 	local sparkle = Instance.new("ParticleEmitter")
 	sparkle.Texture = VFXCatalog.Textures.StarGlare
 	sparkle.LightInfluence = 0
-	sparkle.LightEmission = 1
-	sparkle.Brightness = 6
+	sparkle.LightEmission = 0.6
+	sparkle.Brightness = 1.5
 	sparkle.Color = ColorSequence.new(petItem.SecondaryColor)
 	sparkle.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.35, 0.38),
+		NumberSequenceKeypoint.new(0.35, 0.22),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	sparkle.Lifetime = NumberRange.new(0.4, 0.7)
-	sparkle.Rate = 6
+	sparkle.Rate = 3
 	sparkle.Speed = NumberRange.new(0.5, 1.8)
 	sparkle.SpreadAngle = Vector2.new(180, 180)
 	sparkle.Parent = glowAtt

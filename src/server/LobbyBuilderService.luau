@@ -1,9 +1,10 @@
 --!strict
--- Procedurally constructs the Solaris Sky Plaza Lobby overlooking the central Arena (0, 0, 0):
--- - SpawnLocations, Panoramic Glass Observation Balcony, Neon Pillars & Hologram Arch
--- - 3 Physical Map Voting Pads with live SurfaceGui counters
--- - Top Survivors Wall Leaderboard (SurfaceGui)
--- - Lobby Warmup Mini-Obby (+25 Coins reward pad to eliminate early-session bounce!)
+-- Procedurally constructs the sleek, eye-friendly Solaris Sky Oasis Lobby at (0, 175, -245):
+-- - Spawns facing +Z directly toward the 3 Map Vote Boards, Arena Portal & Central Tower!
+-- - Zero blinding Neon slabs: uses rich SmoothPlastic, Metal, Glass & Foil accents
+-- - 3 Physical Map Voting Pads with crisp front-facing SurfaceGui displays
+-- - Live Join-Round Portal Arch so late-joining players can jump straight into active matches
+-- - Top Survivors Wall Leaderboard + East-Wing Warmup Mini-Obby (+25 Coins)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,7 +31,10 @@ export type VotePadBinding = {
 local votePads: { VotePadBinding } = {}
 local leaderboardRowsFrame: Frame? = nil
 local warmupCooldowns: { [number]: number } = {}
+local portalCooldowns: { [number]: number } = {}
 local onPadVoteCallback: ((voterKey: string, slotIndex: number) -> ())? = nil
+local onPortalJoinCallback: ((player: Player) -> ())? = nil
+local portalStatusLabel: TextLabel? = nil
 local lobbyInterestPoints: { Vector3 } = {}
 
 local function makePart(parent: Instance, props: { [string]: any }): Part
@@ -51,7 +55,7 @@ local function createSurfaceBoard(parentPart: BasePart, face: Enum.NormalId, can
 	sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	sg.CanvasSize = canvasSize
 	sg.LightInfluence = 0
-	sg.Brightness = 1.6
+	sg.Brightness = 1.0
 	sg.AlwaysOnTop = false
 	sg.Parent = parentPart
 	return sg
@@ -59,11 +63,11 @@ end
 
 function LobbyBuilderService.getRandomSpawnCFrame(): CFrame
 	local o = LobbyBuilderService.Origin
-	local angle = math.random() * math.pi * 2
-	local radius = 6 + math.random() * 14
-	local pos = o + Vector3.new(math.cos(angle) * radius, 4.5, math.sin(angle) * radius)
-	-- Face toward +Z (looking out over the glass observation deck toward the Arena at 0,0,0!)
-	return CFrame.lookAt(pos, Vector3.new(0, o.Y + 4, -180))
+	local offsetX = (math.random() - 0.5) * 18
+	local offsetZ = -14 + (math.random() - 0.5) * 8
+	local pos = o + Vector3.new(offsetX, 3.8, offsetZ)
+	-- Face straight +Z toward the 3 Map Vote Pads, Portal & Central Arena!
+	return CFrame.lookAt(pos, Vector3.new(pos.X * 0.4, o.Y + 3.8, 0))
 end
 
 function LobbyBuilderService.getInterestPoints(): { Vector3 }
@@ -82,6 +86,17 @@ function LobbyBuilderService.setVoteHandler(handler: (voterKey: string, slotInde
 	onPadVoteCallback = handler
 end
 
+function LobbyBuilderService.setPortalJoinHandler(handler: (player: Player) -> ())
+	onPortalJoinCallback = handler
+end
+
+function LobbyBuilderService.setPortalStatusText(text: string, accentColor: Color3)
+	if portalStatusLabel then
+		portalStatusLabel.Text = text
+		portalStatusLabel.TextColor3 = accentColor
+	end
+end
+
 function LobbyBuilderService.updateVoteDisplay(
 	options: { GameConfig.MapDef },
 	voteCounts: { number }
@@ -95,7 +110,7 @@ function LobbyBuilderService.updateVoteDisplay(
 			binding.TitleLabel.TextColor3 = mapDef.AccentColor
 			binding.SubLabel.Text = mapDef.NameKU
 			local count = voteCounts[i] or 0
-			binding.CountLabel.Text = `{count} VOTES`
+			binding.CountLabel.Text = `{count} ⭐`
 		end
 	end
 end
@@ -117,10 +132,10 @@ function LobbyBuilderService.refreshLeaderboard(entries: { { Name: string, Wins:
 		row.Name = `Row_{rankIdx}`
 		row.Size = UDim2.new(1, -16, 0, 44)
 		row.BackgroundColor3 = if rankIdx == 1
-			then Color3.fromRGB(68, 52, 18)
-			elseif rankIdx == 2 then Color3.fromRGB(42, 46, 58)
-			elseif rankIdx == 3 then Color3.fromRGB(58, 36, 24)
-			else Color3.fromRGB(22, 24, 38)
+			then Color3.fromRGB(54, 44, 20)
+			elseif rankIdx == 2 then Color3.fromRGB(36, 42, 56)
+			elseif rankIdx == 3 then Color3.fromRGB(52, 34, 24)
+			else Color3.fromRGB(22, 26, 40)
 		row.BorderSizePixel = 0
 		row.LayoutOrder = rankIdx
 		row.Parent = container
@@ -135,9 +150,9 @@ function LobbyBuilderService.refreshLeaderboard(entries: { { Name: string, Wins:
 		rankLbl.Font = Enum.Font.GothamBlack
 		rankLbl.Text = `#{rankIdx}`
 		rankLbl.TextColor3 = if rankIdx == 1
-			then Color3.fromRGB(255, 215, 58)
-			elseif rankIdx == 2 then Color3.fromRGB(210, 222, 240)
-			elseif rankIdx == 3 then Color3.fromRGB(242, 152, 88)
+			then Color3.fromRGB(255, 210, 68)
+			elseif rankIdx == 2 then Color3.fromRGB(205, 218, 238)
+			elseif rankIdx == 3 then Color3.fromRGB(232, 152, 92)
 			else Color3.fromRGB(148, 162, 198)
 		rankLbl.TextSize = 22
 		rankLbl.Parent = row
@@ -149,7 +164,7 @@ function LobbyBuilderService.refreshLeaderboard(entries: { { Name: string, Wins:
 		nameLbl.Font = Enum.Font.GothamBold
 		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
 		nameLbl.Text = entry.Name
-		nameLbl.TextColor3 = Color3.fromRGB(244, 246, 255)
+		nameLbl.TextColor3 = Color3.fromRGB(240, 244, 255)
 		nameLbl.TextSize = 21
 		nameLbl.Parent = row
 
@@ -160,15 +175,14 @@ function LobbyBuilderService.refreshLeaderboard(entries: { { Name: string, Wins:
 		winsLbl.BackgroundTransparency = 1
 		winsLbl.Font = Enum.Font.GothamBlack
 		winsLbl.TextXAlignment = Enum.TextXAlignment.Right
-		winsLbl.Text = `{entry.Wins} 🏆`
-		winsLbl.TextColor3 = Color3.fromRGB(255, 206, 62)
+		winsLbl.Text = `{entry.Wins} W`
+		winsLbl.TextColor3 = Color3.fromRGB(255, 204, 68)
 		winsLbl.TextSize = 21
 		winsLbl.Parent = row
 	end
 end
 
 function LobbyBuilderService.init()
-	-- Remove stock baseplate / default spawn so the sky island & central lava arena look breathtaking
 	local oldBaseplate = workspace:FindFirstChild("Baseplate")
 	if oldBaseplate then
 		oldBaseplate:Destroy()
@@ -176,6 +190,10 @@ function LobbyBuilderService.init()
 	local oldSpawn = workspace:FindFirstChild("SpawnLocation")
 	if oldSpawn then
 		oldSpawn:Destroy()
+	end
+	local staticSpawn = workspace:FindFirstChild("LobbyPrimarySpawn")
+	if staticSpawn then
+		staticSpawn:Destroy()
 	end
 
 	local existingLobby = workspace:FindFirstChild("SolarisLobby")
@@ -190,48 +208,48 @@ function LobbyBuilderService.init()
 	local o = LobbyBuilderService.Origin
 	lobbyInterestPoints = {}
 
-	-- Main Obsidian Plaza Floor (96 x 4 x 84)
+	-- Main Deep-Slate Plaza Floor (Zero glare!)
 	makePart(lobbyFolder, {
 		Name = "PlazaMainFloor",
 		Size = Vector3.new(96, 4, 84),
 		Position = o + Vector3.new(0, -2, 0),
-		Color = Color3.fromRGB(22, 24, 36),
+		Color = Color3.fromRGB(24, 28, 42),
 		Material = Enum.Material.SmoothPlastic,
 	})
 
-	-- Sub-base under-glow trim (inset by 0.02 studs to prevent z-fighting per roblox-building!)
+	-- Brushed metallic outer trim (no blinding Neon!)
 	makePart(lobbyFolder, {
-		Name = "PlazaNeonRim",
-		Size = Vector3.new(97.5, 0.75, 85.5),
-		Position = o + Vector3.new(0, -0.36, 0),
-		Color = Color3.fromRGB(255, 142, 42),
-		Material = Enum.Material.Neon,
+		Name = "PlazaTrimBorder",
+		Size = Vector3.new(97.2, 0.8, 85.2),
+		Position = o + Vector3.new(0, -0.45, 0),
+		Color = Color3.fromRGB(48, 88, 138),
+		Material = Enum.Material.Metal,
 	})
 
-	-- Center Emblem Ring
+	-- Sleek Dark-Teal & Bronze Center Medallion
 	makePart(lobbyFolder, {
-		Name = "CenterSunDisc",
+		Name = "CenterMedallionOuter",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.18, 22, 22),
-		CFrame = CFrame.new(o + Vector3.new(0, 0.09, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(255, 168, 48),
-		Material = Enum.Material.Neon,
+		Size = Vector3.new(0.14, 20, 20),
+		CFrame = CFrame.new(o + Vector3.new(0, 0.07, -8)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(52, 96, 146),
+		Material = Enum.Material.Metal,
 	})
 	makePart(lobbyFolder, {
-		Name = "CenterInnerCore",
+		Name = "CenterMedallionInner",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.22, 18.5, 18.5),
-		CFrame = CFrame.new(o + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(28, 30, 46),
+		Size = Vector3.new(0.18, 17.5, 17.5),
+		CFrame = CFrame.new(o + Vector3.new(0, 0.09, -8)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(30, 35, 52),
 		Material = Enum.Material.SmoothPlastic,
 	})
 
-	-- 4 Clean SpawnLocations around the center disc
+	-- 4 SpawnLocations rotated 180° around Y so players spawn facing +Z (straight at Vote Pads & Arena!)
 	local spawnOffsets = {
-		Vector3.new(-10, 0.15, -8),
-		Vector3.new(10, 0.15, -8),
-		Vector3.new(-10, 0.15, 8),
-		Vector3.new(10, 0.15, 8),
+		Vector3.new(-8, 0.15, -14),
+		Vector3.new(8, 0.15, -14),
+		Vector3.new(-4, 0.15, -10),
+		Vector3.new(4, 0.15, -10),
 	}
 	for idx, offset in ipairs(spawnOffsets) do
 		local sp = Instance.new("SpawnLocation")
@@ -239,32 +257,32 @@ function LobbyBuilderService.init()
 		sp.Anchored = true
 		sp.Neutral = true
 		sp.Duration = 0
-		sp.Size = Vector3.new(6, 0.3, 6)
-		sp.Position = o + offset
+		sp.Size = Vector3.new(5, 0.3, 5)
+		sp.CFrame = CFrame.new(o + offset) * CFrame.Angles(0, math.pi, 0)
 		sp.Transparency = 1
 		sp.CanCollide = false
 		sp.Parent = lobbyFolder
 	end
 
-	-- Safety Forcefield Railings around back, left, right, and glass balcony overlooking +Z (toward 0,0,0)
-	-- Front Glass Observation Deck (+Z edge facing Arena!)
+	-- Front Glass Observation Deck (+Z edge overlooking Central Arena at 0,0,0)
 	makePart(lobbyFolder, {
 		Name = "ObservationGlassDeck",
 		Size = Vector3.new(56, 1.5, 18),
 		Position = o + Vector3.new(0, -0.75, 50),
-		Color = Color3.fromRGB(92, 212, 255),
+		Color = Color3.fromRGB(46, 98, 142),
 		Material = Enum.Material.Glass,
 		Transparency = 0.45,
 	})
 	makePart(lobbyFolder, {
 		Name = "FrontGlassGuard",
-		Size = Vector3.new(56, 5.5, 0.75),
-		Position = o + Vector3.new(0, 2.75, 58.6),
-		Color = Color3.fromRGB(88, 224, 255),
+		Size = Vector3.new(56, 4.8, 0.7),
+		Position = o + Vector3.new(0, 2.4, 58.6),
+		Color = Color3.fromRGB(64, 138, 188),
 		Material = Enum.Material.Glass,
-		Transparency = 0.55,
+		Transparency = 0.6,
 	})
-	-- Invisible high safety barriers so nobody accidentally falls out of the sky lobby while chatting
+
+	-- Invisible perimeter safety barriers
 	local barrierDefs = {
 		{ Size = Vector3.new(98, 24, 1.5), Pos = Vector3.new(0, 12, -42.5) },
 		{ Size = Vector3.new(1.5, 24, 86), Pos = Vector3.new(-48.5, 12, 0) },
@@ -285,98 +303,168 @@ function LobbyBuilderService.init()
 		})
 	end
 
-	-- Grand Observation Archway at the front (+Z)
+	-- Grand Welcome Archway facing players at the front (+Z)
 	makePart(lobbyFolder, {
 		Name = "ArchLeftPillar",
-		Size = Vector3.new(3.5, 20, 3.5),
-		Position = o + Vector3.new(-26, 10, 41),
-		Color = Color3.fromRGB(30, 32, 48),
+		Size = Vector3.new(3.2, 19, 3.2),
+		Position = o + Vector3.new(-26, 9.5, 41),
+		Color = Color3.fromRGB(32, 38, 56),
 		Material = Enum.Material.SmoothPlastic,
 	})
 	makePart(lobbyFolder, {
 		Name = "ArchRightPillar",
-		Size = Vector3.new(3.5, 20, 3.5),
-		Position = o + Vector3.new(26, 10, 41),
-		Color = Color3.fromRGB(30, 32, 48),
+		Size = Vector3.new(3.2, 19, 3.2),
+		Position = o + Vector3.new(26, 9.5, 41),
+		Color = Color3.fromRGB(32, 38, 56),
 		Material = Enum.Material.SmoothPlastic,
 	})
 	local headerBeam = makePart(lobbyFolder, {
 		Name = "ArchHeader",
-		Size = Vector3.new(56, 4.5, 3),
-		Position = o + Vector3.new(0, 21.5, 41),
-		Color = Color3.fromRGB(18, 20, 34),
+		Size = Vector3.new(56, 4.4, 2.8),
+		Position = o + Vector3.new(0, 20.5, 41),
+		Color = Color3.fromRGB(20, 24, 38),
 		Material = Enum.Material.SmoothPlastic,
 	})
-	local archSg = createSurfaceBoard(headerBeam, Enum.NormalId.Back, Vector2.new(900, 100))
-	local archText = Instance.new("TextLabel")
-	archText.Size = UDim2.fromScale(1, 1)
-	archText.BackgroundTransparency = 1
-	archText.Font = Enum.Font.GothamBlack
-	archText.Text = "🌋 SOLARIS SURGE — SPECTATE DECK 🌋"
-	archText.TextColor3 = Color3.fromRGB(255, 192, 62)
-	archText.TextScaled = true
-	archText.Parent = archSg
 
-	table.insert(lobbyInterestPoints, o + Vector3.new(0, 2, 52))
-	table.insert(lobbyInterestPoints, o + Vector3.new(-14, 2, 50))
-	table.insert(lobbyInterestPoints, o + Vector3.new(14, 2, 50))
+	-- NormalId.Front faces -Z (toward players standing inside the Lobby Plaza!)
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local archSg = createSurfaceBoard(headerBeam, face, Vector2.new(900, 96))
+		local archBg = Instance.new("Frame")
+		archBg.Size = UDim2.fromScale(1, 1)
+		archBg.BackgroundColor3 = Color3.fromRGB(16, 20, 34)
+		archBg.BorderSizePixel = 0
+		archBg.Parent = archSg
 
-	-- 3 Physical Map Voting Pads along the front-left plaza
+		local archText = Instance.new("TextLabel")
+		archText.Size = UDim2.fromScale(1, 1)
+		archText.BackgroundTransparency = 1
+		archText.Font = Enum.Font.GothamBlack
+		archText.Text = "SOLARIS SURGE  •  سۆلاریس سێرج"
+		archText.TextColor3 = Color3.fromRGB(98, 214, 255)
+		archText.TextSize = 36
+		archText.Parent = archBg
+	end
+
+	-- Live Arena Join Portal Pad at center-front (o + (0, 0.3, 44))
+	local portalPad = makePart(lobbyFolder, {
+		Name = "LiveJoinPortalPad",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.5, 9, 9),
+		CFrame = CFrame.new(o + Vector3.new(0, 0.25, 44)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(44, 178, 138),
+		Material = Enum.Material.SmoothPlastic,
+	})
+	local portalBB = Instance.new("BillboardGui")
+	portalBB.Size = UDim2.fromScale(8.5, 2.2)
+	portalBB.StudsOffset = Vector3.new(0, 4.2, 0)
+	portalBB.AlwaysOnTop = false
+	portalBB.Parent = portalPad
+
+	local pLbl = Instance.new("TextLabel")
+	pLbl.Size = UDim2.fromScale(1, 1)
+	pLbl.BackgroundTransparency = 1
+	pLbl.Font = Enum.Font.GothamBlack
+	pLbl.Text = "⚡ چوونە ناو یاری / ARENA PORTAL ⚡"
+	pLbl.TextColor3 = Color3.fromRGB(98, 242, 178)
+	pLbl.TextStrokeTransparency = 0.25
+	pLbl.TextScaled = true
+	pLbl.Parent = portalBB
+	portalStatusLabel = pLbl
+
+	portalPad.Touched:Connect(function(hit)
+		local character = hit:FindFirstAncestorOfClass("Model")
+		if not character then
+			return
+		end
+		local plr = Players:GetPlayerFromCharacter(character)
+		if not plr then
+			return
+		end
+		local now = os.clock()
+		if (portalCooldowns[plr.UserId] or 0) > now then
+			return
+		end
+		portalCooldowns[plr.UserId] = now + 2.5
+		if onPortalJoinCallback then
+			onPortalJoinCallback(plr)
+		end
+	end)
+
+	table.insert(lobbyInterestPoints, o + Vector3.new(0, 2, 50))
+	table.insert(lobbyInterestPoints, o + Vector3.new(-14, 2, 48))
+	table.insert(lobbyInterestPoints, o + Vector3.new(14, 2, 48))
+
+	-- 3 Physical Map Voting Pads directly ahead of Spawn (+Z = 18) with Front-facing signs!
 	votePads = {}
 	for slot = 1, 3 do
 		local xPos = (slot - 2) * 14
-		local basePos = o + Vector3.new(xPos, 0.35, 26)
+		local basePos = o + Vector3.new(xPos, 0.28, 18)
+
+		makePart(lobbyFolder, {
+			Name = `VotePadBase_{slot}`,
+			Size = Vector3.new(10.6, 0.4, 10.6),
+			Position = basePos - Vector3.new(0, 0.1, 0),
+			Color = Color3.fromRGB(34, 40, 58),
+			Material = Enum.Material.Metal,
+		})
 
 		local pad = makePart(lobbyFolder, {
 			Name = `VotePad_{slot}`,
-			Size = Vector3.new(10, 0.7, 10),
-			Position = basePos,
-			Color = Color3.fromRGB(56, 224, 255),
-			Material = Enum.Material.Neon,
+			Size = Vector3.new(9.4, 0.5, 9.4),
+			Position = basePos + Vector3.new(0, 0.1, 0),
+			Color = Color3.fromRGB(48, 152, 212),
+			Material = Enum.Material.SmoothPlastic,
 		})
 
 		local signStand = makePart(lobbyFolder, {
 			Name = `VoteSign_{slot}`,
-			Size = Vector3.new(10.5, 6.5, 0.8),
-			Position = basePos + Vector3.new(0, 5.2, 5.2),
-			Color = Color3.fromRGB(18, 20, 32),
+			Size = Vector3.new(10.5, 6.2, 0.8),
+			Position = basePos + Vector3.new(0, 4.8, 5.2),
+			Color = Color3.fromRGB(20, 24, 38),
 			Material = Enum.Material.SmoothPlastic,
 		})
 
-		local sg = createSurfaceBoard(signStand, Enum.NormalId.Back, Vector2.new(420, 260))
+		-- NormalId.Front (-Z) faces straight toward players standing at Spawn (Z = -14)!
+		local sg = createSurfaceBoard(signStand, Enum.NormalId.Front, Vector2.new(420, 250))
 		local frame = Instance.new("Frame")
 		frame.Size = UDim2.fromScale(1, 1)
-		frame.BackgroundColor3 = Color3.fromRGB(16, 18, 30)
+		frame.BackgroundColor3 = Color3.fromRGB(16, 20, 34)
 		frame.BorderSizePixel = 0
 		frame.Parent = sg
 
+		local topBar = Instance.new("Frame")
+		topBar.Size = UDim2.new(1, 0, 0, 8)
+		topBar.BackgroundColor3 = Color3.fromRGB(72, 198, 255)
+		topBar.BorderSizePixel = 0
+		topBar.Parent = frame
+
 		local titleLbl = Instance.new("TextLabel")
-		titleLbl.Position = UDim2.fromOffset(10, 14)
-		titleLbl.Size = UDim2.new(1, -20, 0, 56)
+		titleLbl.Position = UDim2.fromOffset(12, 18)
+		titleLbl.Size = UDim2.new(1, -24, 0, 54)
 		titleLbl.BackgroundTransparency = 1
 		titleLbl.Font = Enum.Font.GothamBlack
-		titleLbl.Text = `Arena {slot}`
-		titleLbl.TextColor3 = Color3.fromRGB(68, 232, 255)
+		titleLbl.Text = GameConfig.Maps[slot].NameEN
+		titleLbl.TextColor3 = Color3.fromRGB(110, 218, 255)
 		titleLbl.TextScaled = true
 		titleLbl.Parent = frame
 
 		local subLbl = Instance.new("TextLabel")
-		subLbl.Position = UDim2.fromOffset(10, 74)
-		subLbl.Size = UDim2.new(1, -20, 0, 44)
+		subLbl.Position = UDim2.fromOffset(12, 76)
+		subLbl.Size = UDim2.new(1, -24, 0, 44)
 		subLbl.BackgroundTransparency = 1
 		subLbl.Font = Enum.Font.GothamBold
-		subLbl.Text = ""
-		subLbl.TextColor3 = Color3.fromRGB(215, 224, 248)
+		subLbl.Text = GameConfig.Maps[slot].NameKU
+		subLbl.TextColor3 = Color3.fromRGB(210, 220, 244)
 		subLbl.TextScaled = true
 		subLbl.Parent = frame
 
 		local countLbl = Instance.new("TextLabel")
-		countLbl.Position = UDim2.fromOffset(10, 150)
-		countLbl.Size = UDim2.new(1, -20, 0, 82)
+		countLbl.Position = UDim2.fromOffset(12, 148)
+		countLbl.Size = UDim2.new(1, -24, 0, 76)
 		countLbl.BackgroundTransparency = 1
 		countLbl.Font = Enum.Font.GothamBlack
-		countLbl.Text = "0 VOTES"
-		countLbl.TextColor3 = Color3.fromRGB(255, 214, 58)
+		countLbl.Text = "0 ⭐"
+		countLbl.TextColor3 = Color3.fromRGB(255, 208, 68)
 		countLbl.TextScaled = true
 		countLbl.Parent = frame
 
@@ -407,29 +495,26 @@ function LobbyBuilderService.init()
 		table.insert(lobbyInterestPoints, basePos + Vector3.new(0, 2, 0))
 	end
 
-	-- Grand Top Survivors Leaderboard Wall at the Back (-Z)
+	-- Top Survivors Leaderboard Wall at Back (-Z = -38), brushed bronze frame (zero Neon glare!)
 	local boardWall = makePart(lobbyFolder, {
 		Name = "ChampionsBoardWall",
-		Size = Vector3.new(26, 17, 1.5),
+		Size = Vector3.new(26, 17, 1.4),
 		Position = o + Vector3.new(0, 9.5, -38),
-		Color = Color3.fromRGB(16, 18, 30),
+		Color = Color3.fromRGB(18, 22, 36),
 		Material = Enum.Material.SmoothPlastic,
 	})
 	makePart(lobbyFolder, {
 		Name = "ChampionsBoardFrame",
-		Size = Vector3.new(27, 18, 1.1),
+		Size = Vector3.new(27, 18, 1.0),
 		Position = o + Vector3.new(0, 9.5, -38.3),
-		Color = Color3.fromRGB(255, 188, 48),
-		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(158, 122, 48),
+		Material = Enum.Material.Metal,
 	})
 
 	local boardSg = createSurfaceBoard(boardWall, Enum.NormalId.Back, Vector2.new(680, 460))
-	-- Wait: NormalId.Front faces -Z on unrotated Part; players stand at Z > -38 looking toward -38, so face is Back (+Z)!
-	boardSg.Face = Enum.NormalId.Back
-
 	local boardRoot = Instance.new("Frame")
 	boardRoot.Size = UDim2.fromScale(1, 1)
-	boardRoot.BackgroundColor3 = Color3.fromRGB(14, 15, 26)
+	boardRoot.BackgroundColor3 = Color3.fromRGB(14, 17, 28)
 	boardRoot.BorderSizePixel = 0
 	boardRoot.Parent = boardSg
 
@@ -438,9 +523,9 @@ function LobbyBuilderService.init()
 	boardHeader.Size = UDim2.new(1, 0, 0, 52)
 	boardHeader.BackgroundTransparency = 1
 	boardHeader.Font = Enum.Font.GothamBlack
-	boardHeader.Text = "🏆 TOP SURVIVORS / پاڵەوانەکان 🏆"
-	boardHeader.TextColor3 = Color3.fromRGB(255, 208, 58)
-	boardHeader.TextSize = 30
+	boardHeader.Text = "TOP SURVIVORS  •  پاڵەوانەکان"
+	boardHeader.TextColor3 = Color3.fromRGB(255, 204, 68)
+	boardHeader.TextSize = 28
 	boardHeader.Parent = boardRoot
 
 	local rowsHolder = Instance.new("Frame")
@@ -457,15 +542,15 @@ function LobbyBuilderService.init()
 	listLayout.Parent = rowsHolder
 
 	leaderboardRowsFrame = rowsHolder
-	table.insert(lobbyInterestPoints, o + Vector3.new(0, 2, -28))
+	table.insert(lobbyInterestPoints, o + Vector3.new(0, 2, -26))
 
-	-- Lobby Warmup Mini-Obby on the East Wing (+X) -> awards +25 Coins!
+	-- East-Wing (+X) Practice Obby (+25 Coins) — SmoothPlastic pads with rich jewel tones
 	local obbySteps = {
-		Vector3.new(26, 2.0, -22),
-		Vector3.new(33, 4.2, -14),
-		Vector3.new(28, 6.5, -5),
+		Vector3.new(28, 2.0, -22),
+		Vector3.new(34, 4.2, -14),
+		Vector3.new(29, 6.5, -5),
 		Vector3.new(36, 9.0, 4),
-		Vector3.new(29, 11.5, 13),
+		Vector3.new(30, 11.5, 13),
 		Vector3.new(37, 14.0, 22),
 	}
 	for idx, relPos in ipairs(obbySteps) do
@@ -473,8 +558,8 @@ function LobbyBuilderService.init()
 			Name = `WarmupStep_{idx}`,
 			Size = Vector3.new(6.5, 1.0, 6.5),
 			Position = o + relPos,
-			Color = Color3.fromHSV((idx * 0.12) % 1, 0.78, 1),
-			Material = Enum.Material.Neon,
+			Color = Color3.fromHSV((idx * 0.11 + 0.52) % 1, 0.65, 0.82),
+			Material = Enum.Material.SmoothPlastic,
 		})
 	end
 
@@ -482,14 +567,14 @@ function LobbyBuilderService.init()
 		Name = "WarmupFinishPad",
 		Size = Vector3.new(9, 1.2, 9),
 		Position = o + Vector3.new(36, 16.2, 32),
-		Color = Color3.fromRGB(255, 212, 48),
-		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(214, 164, 46),
+		Material = Enum.Material.Foil,
 	})
-	table.insert(lobbyInterestPoints, o + Vector3.new(26, 2, -24))
+	table.insert(lobbyInterestPoints, o + Vector3.new(28, 2, -24))
 
 	local chestBill = Instance.new("BillboardGui")
-	chestBill.Size = UDim2.fromScale(7, 2.2)
-	chestBill.StudsOffset = Vector3.new(0, 3.8, 0)
+	chestBill.Size = UDim2.fromScale(7, 2.0)
+	chestBill.StudsOffset = Vector3.new(0, 3.6, 0)
 	chestBill.AlwaysOnTop = false
 	chestBill.Parent = rewardPlatform
 
@@ -497,9 +582,9 @@ function LobbyBuilderService.init()
 	chestText.Size = UDim2.fromScale(1, 1)
 	chestText.BackgroundTransparency = 1
 	chestText.Font = Enum.Font.GothamBlack
-	chestText.Text = "✨ WARMUP BONUS: +25 COINS! ✨"
-	chestText.TextColor3 = Color3.fromRGB(255, 228, 76)
-	chestText.TextStrokeTransparency = 0.2
+	chestText.Text = "+25 COINS  •  مەشقکردن"
+	chestText.TextColor3 = Color3.fromRGB(255, 218, 78)
+	chestText.TextStrokeTransparency = 0.25
 	chestText.TextScaled = true
 	chestText.Parent = chestBill
 
@@ -526,24 +611,24 @@ function LobbyBuilderService.init()
 		})
 	end)
 
-	-- West Wing (-X) Cosmetic Showcase Pedestals
+	-- West-Wing (-X) Sleek Metallic Showcase Pedestals
 	local showcasePedestals = {
-		{ Pos = Vector3.new(-32, 1.5, -18), Color = Color3.fromRGB(56, 228, 255), Title = "⚡ GEARS & COILS" },
-		{ Pos = Vector3.new(-32, 1.5, -4), Color = Color3.fromRGB(186, 68, 255), Title = "✨ AURAS & TRAILS" },
-		{ Pos = Vector3.new(-32, 1.5, 10), Color = Color3.fromRGB(255, 198, 52), Title = "🐉 ORBITING PETS" },
+		{ Pos = Vector3.new(-32, 1.4, -14), Color = Color3.fromRGB(52, 148, 208), Title = "⚡ GEARS & COILS" },
+		{ Pos = Vector3.new(-32, 1.4, 0), Color = Color3.fromRGB(138, 78, 208), Title = "✨ AURAS & TRAILS" },
+		{ Pos = Vector3.new(-32, 1.4, 14), Color = Color3.fromRGB(204, 152, 52), Title = "🐉 ORBITING PETS" },
 	}
 	for idx, ped in ipairs(showcasePedestals) do
 		local cyl = makePart(lobbyFolder, {
 			Name = `ShowcasePedestal_{idx}`,
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(3, 7, 7),
+			Size = Vector3.new(2.6, 6.6, 6.6),
 			CFrame = CFrame.new(o + ped.Pos) * CFrame.Angles(0, 0, math.rad(90)),
 			Color = ped.Color,
-			Material = Enum.Material.Neon,
+			Material = Enum.Material.Metal,
 		})
 		local bb = Instance.new("BillboardGui")
-		bb.Size = UDim2.fromScale(6.5, 1.8)
-		bb.StudsOffset = Vector3.new(0, 4.5, 0)
+		bb.Size = UDim2.fromScale(6.2, 1.6)
+		bb.StudsOffset = Vector3.new(0, 4.2, 0)
 		bb.Parent = cyl
 
 		local lbl = Instance.new("TextLabel")
@@ -551,8 +636,8 @@ function LobbyBuilderService.init()
 		lbl.BackgroundTransparency = 1
 		lbl.Font = Enum.Font.GothamBlack
 		lbl.Text = ped.Title
-		lbl.TextColor3 = ped.Color
-		lbl.TextStrokeTransparency = 0.2
+		lbl.TextColor3 = Color3.fromRGB(234, 240, 255)
+		lbl.TextStrokeTransparency = 0.25
 		lbl.TextScaled = true
 		lbl.Parent = bb
 

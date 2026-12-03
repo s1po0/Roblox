@@ -98,26 +98,27 @@ function ChaosService.spawnLavaSea(
 	sea.CanTouch = false
 	sea.Size = Vector3.new(280, seaThickness, 280)
 	sea.Position = Vector3.new(0, initialTopY - seaThickness * 0.5, 0)
-	sea.Material = Enum.Material.Neon
-	sea.Color = palette.PrimaryOrange or palette.HotCyan or palette.NeonLime or Color3.fromRGB(255, 88, 24)
-	sea.Transparency = 0.08
+	sea.Material = Enum.Material.Foil
+	local rawColor = palette.PrimaryOrange or palette.HotCyan or palette.NeonLime or Color3.fromRGB(210, 62, 22)
+	sea.Color = Color3.new(rawColor.R * 0.72, rawColor.G * 0.68, rawColor.B * 0.72)
+	sea.Transparency = 0.04
 	sea.Parent = model
 
-	-- Dark cooled magma crust streaks slightly inset for rich 3-value contrast!
+	-- Textured dark magma crust layer for rich 3-value depth (zero glare!)
 	local crust = Instance.new("Part")
 	crust.Name = "MagmaSubGlow"
 	crust.Anchored = true
 	crust.CanCollide = false
 	crust.CanQuery = false
 	crust.CanTouch = false
-	crust.Size = Vector3.new(284, 1.2, 284)
-	crust.Position = Vector3.new(0, initialTopY - 0.8, 0)
-	crust.Material = Enum.Material.ForceField
-	crust.Color = palette.HotGold or palette.AccentMagenta or palette.TealAccent or Color3.fromRGB(255, 196, 56)
-	crust.Transparency = 0.35
+	crust.Size = Vector3.new(282, 0.8, 282)
+	crust.Position = Vector3.new(0, initialTopY - 0.35, 0)
+	crust.Material = Enum.Material.Slate
+	crust.Color = Color3.fromRGB(48, 22, 26)
+	crust.Transparency = 0.38
 	crust.Parent = model
 
-	-- Ambient rising magma embers across the sea (LightInfluence = 0, Rate bounded <= 65 for mobile!)
+	-- Ambient rising magma embers across the sea
 	local emberAtt = Instance.new("Attachment")
 	emberAtt.Position = Vector3.new(0, seaThickness * 0.5, 0)
 	emberAtt.Parent = sea
@@ -126,8 +127,8 @@ function ChaosService.spawnLavaSea(
 	embers.Name = "SeaEmbers"
 	embers.Texture = VFXCatalog.Textures.CrispSpecs
 	embers.LightInfluence = 0
-	embers.LightEmission = 1
-	embers.Brightness = 10
+	embers.LightEmission = 0.75
+	embers.Brightness = 2.0
 	embers.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 245, 210)),
 		ColorSequenceKeypoint.new(0.4, sea.Color),

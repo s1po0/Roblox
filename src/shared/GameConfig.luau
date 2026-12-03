@@ -4,12 +4,12 @@
 local GameConfig = {}
 
 GameConfig.RoundTiming = {
-	IntermissionSeconds = 10,
-	MapVoteSeconds = 8,
-	CountdownSeconds = 4,
+	IntermissionSeconds = 6,
+	MapVoteSeconds = 7,
+	CountdownSeconds = 3,
 	TowerRoundSeconds = 62,
 	ColorRoyaleWaves = 6,
-	PostRoundCelebrationSeconds = 6,
+	PostRoundCelebrationSeconds = 5,
 }
 
 GameConfig.Population = {

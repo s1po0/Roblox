@@ -94,10 +94,10 @@ function CameraAndJuiceController.flashImpactTint(tintColor: Color3, blurPeak: n
 	end
 	local blur, cc = ensureCameraEffects(cam)
 	blur.Enabled = true
-	blur.Size = blurPeak
+	blur.Size = math.min(blurPeak, 4)
 	cc.Enabled = true
-	cc.Brightness = 0.14
-	cc.Contrast = 0.25
+	cc.Brightness = 0.03
+	cc.Contrast = 0.12
 	cc.TintColor = tintColor
 
 	local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -180,6 +180,20 @@ function CameraAndJuiceController.cycleSpectate(step: number): string?
 end
 
 function CameraAndJuiceController.init()
+	-- Frame the opening vista on initial spawn so the player immediately looks across the Plaza toward the Vote Boards & Arena!
+	task.spawn(function()
+		local char = localPlayer.Character or localPlayer.CharacterAdded:Wait()
+		local root = char:WaitForChild("HumanoidRootPart", 8) :: BasePart?
+		task.wait(0.15)
+		local cam = workspace.CurrentCamera
+		if cam and root and root.Position.Z < -150 then
+			cam.CFrame = CFrame.lookAt(
+				root.Position + Vector3.new(0, 7.5, -15),
+				root.Position + Vector3.new(0, 3.5, 28)
+			)
+		end
+	end)
+
 	-- Step 1: Undo last frame's rotational shake BEFORE Roblox's camera controller evaluates!
 	RunService:BindToRenderStep("SolarisShakeUndo", Enum.RenderPriority.Camera.Value - 1, function()
 		local cam = workspace.CurrentCamera

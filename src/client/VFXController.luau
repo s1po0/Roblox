@@ -51,14 +51,14 @@ end
 local function emitPointLightFlash(att: Attachment, color: Color3, peakBrightness: number, startRange: number, endRange: number, duration: number)
 	local light = Instance.new("PointLight")
 	light.Color = color
-	light.Brightness = peakBrightness
-	light.Range = startRange
+	light.Brightness = math.min(peakBrightness, 2.0)
+	light.Range = math.min(startRange, 18)
 	light.Shadows = false
 	light.Parent = att
 
 	TweenService:Create(light, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Brightness = 0,
-		Range = endRange,
+		Range = math.min(endRange, 26),
 	}):Play()
 end
 
@@ -156,6 +156,11 @@ local function makeBurstEmitter(parent: Instance, config: { [string]: any }): Pa
 	em.Rate = 0
 	em.LightInfluence = 0
 	for k, v in pairs(config) do
+		if k == "Brightness" and type(v) == "number" then
+			v = math.min(v, 3.6)
+		elseif k == "LightEmission" and type(v) == "number" then
+			v = math.min(v, 0.85)
+		end
 		(em :: any)[k] = v
 	end
 	em.Parent = parent

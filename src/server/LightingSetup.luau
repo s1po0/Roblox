@@ -1,5 +1,7 @@
 --!strict
--- Configures cinematic Lighting, Atmosphere, Sky, and Bloom calibrated for VFX Brightness values.
+-- Configures soothing, eye-friendly Dark-Twilight Cosmic Lighting & controlled Bloom.
+-- Calibrated specifically for mobile & desktop GPUs so surfaces never blow out or glare,
+-- while high-energy VFX bursts still pop with crisp contrast.
 
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
@@ -14,6 +16,7 @@ local function clearPostEffects()
 			or child:IsA("SunRaysEffect")
 			or child:IsA("Atmosphere")
 			or child:IsA("DepthOfFieldEffect")
+			or child:IsA("Sky")
 		then
 			child:Destroy()
 		end
@@ -23,84 +26,120 @@ end
 function LightingSetup.init()
 	clearPostEffects()
 
-	Lighting.ClockTime = 17.6
-	Lighting.GeographicLatitude = 28
-	Lighting.Brightness = 2.35
-	Lighting.Ambient = Color3.fromRGB(46, 42, 68)
-	Lighting.OutdoorAmbient = Color3.fromRGB(78, 72, 108)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 196, 148)
-	Lighting.ColorShift_Bottom = Color3.fromRGB(42, 34, 72)
-	Lighting.EnvironmentDiffuseScale = 0.65
-	Lighting.EnvironmentSpecularScale = 0.85
+	-- Calm velvet twilight / starry dusk: zero harsh sun glare, rich readable silhouettes
+	Lighting.ClockTime = 19.4
+	Lighting.GeographicLatitude = 24
+	Lighting.Brightness = 1.3
+	Lighting.Ambient = Color3.fromRGB(52, 58, 82)
+	Lighting.OutdoorAmbient = Color3.fromRGB(72, 82, 114)
+	Lighting.ColorShift_Top = Color3.fromRGB(168, 184, 235)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(36, 40, 64)
+	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentSpecularScale = 0.38
 	Lighting.GlobalShadows = true
-	Lighting.ExposureCompensation = 0.08
+	Lighting.ExposureCompensation = -0.1
+
+	local sky = Instance.new("Sky")
+	sky.Name = "SolarisStarSky"
+	sky.StarCount = 3200
+	sky.CelestialBodiesShown = true
+	sky.MoonAngularSize = 10
+	sky.SunAngularSize = 12
+	sky.Parent = Lighting
 
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "SolarisAtmosphere"
-	atmosphere.Density = 0.27
-	atmosphere.Offset = 0.18
-	atmosphere.Color = Color3.fromRGB(196, 142, 214)
-	atmosphere.Decay = Color3.fromRGB(68, 46, 98)
-	atmosphere.Glare = 0.22
-	atmosphere.Haze = 1.35
+	atmosphere.Density = 0.24
+	atmosphere.Offset = 0.12
+	atmosphere.Color = Color3.fromRGB(92, 108, 168)
+	atmosphere.Decay = Color3.fromRGB(38, 42, 76)
+	atmosphere.Glare = 0
+	atmosphere.Haze = 0.85
 	atmosphere.Parent = Lighting
 
-	-- Calibrated BloomEffect: Threshold = 1.18 so LightInfluence = 0 emitters at Brightness >= 4 bloom cleanly
+	-- High-threshold subtle Bloom: architecture & tiles stay crisp; only VFX sparks gently halo
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "SolarisBloom"
-	bloom.Intensity = 1.15
-	bloom.Size = 28
-	bloom.Threshold = 1.18
+	bloom.Intensity = 0.2
+	bloom.Size = 14
+	bloom.Threshold = 2.2
 	bloom.Parent = Lighting
 
 	local colorCorrection = Instance.new("ColorCorrectionEffect")
 	colorCorrection.Name = "SolarisGrading"
-	colorCorrection.Brightness = 0.02
-	colorCorrection.Contrast = 0.12
-	colorCorrection.Saturation = 0.16
-	colorCorrection.TintColor = Color3.fromRGB(255, 248, 244)
+	colorCorrection.Brightness = -0.01
+	colorCorrection.Contrast = 0.08
+	colorCorrection.Saturation = 0.08
+	colorCorrection.TintColor = Color3.fromRGB(246, 249, 255)
 	colorCorrection.Parent = Lighting
-
-	local sunRays = Instance.new("SunRaysEffect")
-	sunRays.Name = "SolarisSunRays"
-	sunRays.Intensity = 0.09
-	sunRays.Spread = 0.65
-	sunRays.Parent = Lighting
 end
 
 function LightingSetup.applyChaosMood(chaosId: string)
+	local info = TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 	local atmosphere = Lighting:FindFirstChild("SolarisAtmosphere") :: Atmosphere?
 	local grading = Lighting:FindFirstChild("SolarisGrading") :: ColorCorrectionEffect?
-	if not atmosphere or not grading then
-		return
-	end
-
-	local targetClock = 17.6
-	local targetAtmoColor = Color3.fromRGB(196, 142, 214)
-	local targetTint = Color3.fromRGB(255, 248, 244)
 
 	if chaosId == "meteor_storm" then
-		targetClock = 18.4
-		targetAtmoColor = Color3.fromRGB(235, 98, 72)
-		targetTint = Color3.fromRGB(255, 232, 224)
+		TweenService:Create(Lighting, info, {
+			ClockTime = 20.1,
+			Ambient = Color3.fromRGB(62, 46, 64),
+			ExposureCompensation = -0.12,
+		}):Play()
+		if atmosphere then
+			TweenService:Create(atmosphere, info, {
+				Density = 0.28,
+				Color = Color3.fromRGB(138, 78, 96),
+			}):Play()
+		end
+		if grading then
+			TweenService:Create(grading, info, { TintColor = Color3.fromRGB(255, 238, 232) }):Play()
+		end
 	elseif chaosId == "low_gravity" then
-		targetClock = 20.2
-		targetAtmoColor = Color3.fromRGB(78, 152, 245)
-		targetTint = Color3.fromRGB(232, 244, 255)
+		TweenService:Create(Lighting, info, {
+			ClockTime = 21.5,
+			Ambient = Color3.fromRGB(46, 58, 92),
+			ExposureCompensation = -0.1,
+		}):Play()
+		if atmosphere then
+			TweenService:Create(atmosphere, info, {
+				Density = 0.2,
+				Color = Color3.fromRGB(78, 118, 196),
+			}):Play()
+		end
+		if grading then
+			TweenService:Create(grading, info, { TintColor = Color3.fromRGB(236, 246, 255) }):Play()
+		end
 	elseif chaosId == "acid_tsunami" then
-		targetClock = 18.8
-		targetAtmoColor = Color3.fromRGB(84, 218, 136)
-		targetTint = Color3.fromRGB(236, 255, 242)
-	elseif chaosId == "coin_fever" then
-		targetClock = 16.9
-		targetAtmoColor = Color3.fromRGB(255, 198, 96)
-		targetTint = Color3.fromRGB(255, 250, 234)
+		TweenService:Create(Lighting, info, {
+			ClockTime = 20.4,
+			Ambient = Color3.fromRGB(42, 68, 62),
+			ExposureCompensation = -0.12,
+		}):Play()
+		if atmosphere then
+			TweenService:Create(atmosphere, info, {
+				Density = 0.26,
+				Color = Color3.fromRGB(64, 148, 122),
+			}):Play()
+		end
+		if grading then
+			TweenService:Create(grading, info, { TintColor = Color3.fromRGB(236, 255, 244) }):Play()
+		end
+	else
+		TweenService:Create(Lighting, info, {
+			ClockTime = 19.4,
+			Ambient = Color3.fromRGB(52, 58, 82),
+			ExposureCompensation = -0.1,
+		}):Play()
+		if atmosphere then
+			TweenService:Create(atmosphere, info, {
+				Density = 0.24,
+				Color = Color3.fromRGB(92, 108, 168),
+			}):Play()
+		end
+		if grading then
+			TweenService:Create(grading, info, { TintColor = Color3.fromRGB(246, 249, 255) }):Play()
+		end
 	end
-
-	local info = TweenInfo.new(2.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-	TweenService:Create(Lighting, info, { ClockTime = targetClock }):Play()
-	TweenService:Create(atmosphere, info, { Color = targetAtmoColor }):Play()
-	TweenService:Create(grading, info, { TintColor = targetTint }):Play()
 end
 
 return LightingSetup

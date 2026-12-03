@@ -307,6 +307,81 @@ function RoundManagerService.init()
 
 	LobbyBuilderService.setVoteHandler(registerVote)
 
+	local function tryJoinActiveRound(player: Player)
+		local arena = MapGeneratorService.getCurrentArena()
+		local phase = if lastRoundStatePayload then lastRoundStatePayload.Phase else ""
+		if not arena or (phase ~= "Countdown" and phase ~= "ActiveTower" and phase ~= "ActiveColorRoyale") then
+			Remotes.get().ToastNotifyEvent:FireClient(player, {
+				Kind = "Info",
+				TextEN = "Next round starts in a few seconds!",
+				TextKU = "خولی نوێ دوای چەند چرکەیەک دەست پێ دەکات!",
+			})
+			return
+		end
+
+		local existing = playerRoundStats[player]
+		if existing and existing.InRound and not existing.Eliminated then
+			return
+		end
+		if existing and existing.Eliminated then
+			Remotes.get().ToastNotifyEvent:FireClient(player, {
+				Kind = "Info",
+				TextEN = "You played this round — next match starts very soon!",
+				TextKU = "تۆ لەم خولەدا بەشدار بوویت — خولی داهاتوو زۆر نزیکە!",
+			})
+			return
+		end
+
+		local char = player.Character
+		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+		if not char or not hum or hum.Health <= 0 then
+			return
+		end
+
+		local targetCF: CFrame? = nil
+		if phase == "ActiveColorRoyale" then
+			for _, tile in ipairs(arena.ColorTiles) do
+				if tile.Active then
+					targetCF = CFrame.new(tile.Part.Position + Vector3.new(0, 4.2, 0))
+					break
+				end
+			end
+		else
+			local lavaY = ChaosService.getLavaTopY()
+			if lavaY < 8 and #arena.SpawnCFrames > 0 then
+				targetCF = arena.SpawnCFrames[math.random(1, #arena.SpawnCFrames)]
+			else
+				for _, wp in ipairs(arena.StageWaypoints) do
+					if wp.Position.Y >= lavaY + 14 then
+						targetCF = CFrame.new(wp.Position + Vector3.new(0, 3.8, 0))
+						break
+					end
+				end
+			end
+		end
+
+		if targetCF then
+			ShopAndCosmeticsService.teleportCharacterSafely(char, targetCF)
+			ShopAndCosmeticsService.applyGearStatsAndTools(player, char)
+			playerRoundStats[player] = {
+				InRound = true,
+				Eliminated = false,
+				MaxHeight = targetCF.Position.Y,
+				CoinsCollected = 0,
+			}
+			Remotes.get().VFXEvent:FireAllClients("CheckpointPulse", targetCF)
+		end
+	end
+
+	LobbyBuilderService.setPortalJoinHandler(tryJoinActiveRound)
+
+	remotes.JoinRoundEvent.OnServerEvent:Connect(function(player)
+		if not Remotes.allowAction(player.UserId, "join_round", 3, 2.0) then
+			return
+		end
+		tryJoinActiveRound(player)
+	end)
+
 	remotes.VoteMapEvent.OnServerEvent:Connect(function(player, slotIndex: any)
 		if not Remotes.allowAction(player.UserId, "hud_vote", 6, 2.0) then
 			return

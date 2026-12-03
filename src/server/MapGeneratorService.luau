@@ -174,7 +174,7 @@ local function buildTowerArena(
 		Size = Vector3.new(0.6, 57.2, 57.2),
 		CFrame = CFrame.new(0, 7.72, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = mapDef.AccentColor,
-		Material = Enum.Material.Neon,
+		Material = Enum.Material.Metal,
 	})
 
 	for i = 1, 12 do
@@ -229,18 +229,18 @@ local function buildTowerArena(
 			Size = platSize,
 			CFrame = platCF,
 			Color = if isCheckpointLanding then mapDef.SecondaryColor else baseColor,
-			Material = if isCheckpointLanding then Enum.Material.Neon else baseMat,
+			Material = if isCheckpointLanding then Enum.Material.Foil else baseMat,
 			Transparency = if mapDef.Id == "crystal_citadel" and not isCheckpointLanding then 0.2 else 0,
 		})
 
-		-- Neon edge strip so every jump ledge reads clearly on mobile & PC!
+		-- Crisp colored edge trim (SmoothPlastic instead of blinding Neon!)
 		if not isCheckpointLanding then
 			createPart(folder, {
 				Name = `StepRim_{step}`,
-				Size = platSize + Vector3.new(0.4, -0.9, 0.4),
+				Size = platSize + Vector3.new(0.3, -0.92, 0.3),
 				CFrame = platCF * CFrame.new(0, 0.28, 0),
 				Color = if step % 2 == 0 then mapDef.AccentColor else mapDef.SecondaryColor,
-				Material = Enum.Material.Neon,
+				Material = Enum.Material.SmoothPlastic,
 			})
 		end
 
@@ -314,8 +314,8 @@ local function buildTowerArena(
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.7, 39.2, 39.2),
 		CFrame = CFrame.new(0, summitY + 1.18, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(255, 212, 52),
-		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(214, 168, 52),
+		Material = Enum.Material.Foil,
 	})
 
 	-- Bridge from final spiral step into Summit Sanctuary
@@ -328,17 +328,17 @@ local function buildTowerArena(
 			Size = Vector3.new(8, 1.2, span.Magnitude + 4),
 			CFrame = CFrame.lookAt(bridgeMid - Vector3.new(0, 2.2, 0), Vector3.new(0, summitY + 0.8, 0)),
 			Color = mapDef.AccentColor,
-			Material = Enum.Material.Neon,
+			Material = Enum.Material.SmoothPlastic,
 		})
 	end
 
-	-- Giant Floating Solaris Crown Beacon at Summit Center
+	-- Floating Solaris Crown Beacon at Summit Center
 	local beacon = createPart(folder, {
 		Name = "SummitBeaconStar",
-		Size = Vector3.new(4.5, 4.5, 4.5),
+		Size = Vector3.new(4.2, 4.2, 4.2),
 		CFrame = CFrame.new(0, summitY + 7.5, 0) * CFrame.Angles(math.rad(45), math.rad(45), 0),
-		Color = Color3.fromRGB(255, 218, 64),
-		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(238, 192, 58),
+		Material = Enum.Material.Foil,
 		CanCollide = false,
 	})
 	table.insert(spinners, {
@@ -435,7 +435,7 @@ local function buildColorRoyaleArena(
 				Size = Vector3.new(tileSize, 2.2, tileSize),
 				Position = worldPos,
 				Color = colorEntry.Color,
-				Material = Enum.Material.Neon,
+				Material = Enum.Material.SmoothPlastic,
 			})
 
 			table.insert(tiles, {
@@ -497,7 +497,7 @@ function MapGeneratorService.randomizeColorRoyaleBoard(
 		tile.Active = true
 		tile.Part.CanCollide = true
 		tile.Part.Transparency = 0
-		tile.Part.Material = Enum.Material.Neon
+		tile.Part.Material = Enum.Material.SmoothPlastic
 		tile.Part.Color = chosen.Color
 	end
 
