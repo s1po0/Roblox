@@ -1,0 +1,63 @@
+name: Build & Publish Solaris Surge to Roblox
+
+on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  build-and-publish:
+    name: Luau Verify, Rojo Build & Open Cloud Publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js for Luau VM Verification
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compile All Luau Modules & Run Unit Tests
+        run: |
+          mkdir -p /tmp/luau-validator
+          npm --prefix /tmp/luau-validator install --no-save @luau-rs/luau@0.739.0
+          node scripts/verify_luau.mjs
+
+      - name: Build Verified XML Place Backup (.rbxlx)
+        run: python3 scripts/build_rbxlx.py build/SolarisSurge.rbxlx
+
+      - name: Install Official Rojo v7.7.1 & Build Binary Place (.rbxl)
+        run: |
+          curl -fsSL "https://github.com/rojo-rbx/rojo/releases/download/v7.7.1/rojo-7.7.1-linux-x86_64.zip" -o /tmp/rojo.zip
+          unzip -o /tmp/rojo.zip -d /tmp/rojo-bin
+          chmod +x /tmp/rojo-bin/rojo
+          /tmp/rojo-bin/rojo --version
+          /tmp/rojo-bin/rojo build default.project.json -o SolarisSurge.rbxl
+          ls -lh SolarisSurge.rbxl build/SolarisSurge.rbxlx
+
+      - name: Publish Live to Roblox Open Cloud (Zero Studio)
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
+          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+        run: python3 scripts/publish_open_cloud.py SolarisSurge.rbxl
+
+      - name: Upload Compiled Place Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SolarisSurge-Place-Build
+          path: |
+            SolarisSurge.rbxl
+            build/SolarisSurge.rbxlx
+            publish_result.json
+          if-no-files-found: ignore
