@@ -24,6 +24,13 @@
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "$ignoreUnknownInstances": true,
+      "$properties": {
+        "CharacterUseJumpPower": true,
+        "CharacterJumpPower": 52.0,
+        "CharacterWalkSpeed": 16.0,
+        "CameraMaxZoomDistance": 60.0,
+        "CameraMinZoomDistance": 0.5
+      },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "$ignoreUnknownInstances": false,
@@ -42,6 +49,28 @@
       "$properties": {
         "FallenPartsDestroyHeight": -350.0,
         "Gravity": 196.2
+      },
+      "LobbyAnchorFloor": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "CanCollide": true,
+          "Transparency": 1.0,
+          "Position": [0.0, 173.0, -245.0],
+          "Size": [96.0, 4.0, 84.0]
+        }
+      },
+      "LobbyPrimarySpawn": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "CanCollide": false,
+          "Neutral": true,
+          "Duration": 0,
+          "Transparency": 1.0,
+          "Position": [0.0, 175.3, -245.0],
+          "Size": [14.0, 0.5, 14.0]
+        }
       }
     },
     "SoundService": {

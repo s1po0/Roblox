@@ -38,7 +38,7 @@ local function getOrCreate<T>(parent: Instance, className: string, name: string)
 		created.Parent = parent
 		return created
 	else
-		return parent:WaitForChild(name, 15)
+		return parent:WaitForChild(name)
 	end
 end
 
@@ -57,7 +57,7 @@ function Remotes.get(): RemoteNames
 		end
 		folder = found
 	else
-		folder = ReplicatedStorage:WaitForChild(FOLDER_NAME, 15)
+		folder = ReplicatedStorage:WaitForChild(FOLDER_NAME)
 	end
 
 	local bundle: RemoteNames = {

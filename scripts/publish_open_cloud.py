@@ -458,6 +458,15 @@ def main() -> None:
     universe_id, place_id, meta = discover_universe_and_place(api_key)
     version_number, version_type = publish_place_file(api_key, universe_id, place_id, place_file)
 
+    # Best-effort server restart so active instances immediately pick up the newly published build
+    rs_status, _ = http_json(
+        "POST",
+        f"https://apis.roblox.com/cloud/v2/universes/{universe_id}:restartServers",
+        headers={"x-api-key": api_key},
+        body_obj={},
+    )
+    gh_annotation("notice", "RestartServers", f"restartServers HTTP {rs_status}")
+
     play_url = f"https://www.roblox.com/games/{place_id}"
     creator_url = f"https://create.roblox.com/dashboard/creations/experiences/{universe_id}/overview"
 
